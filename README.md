@@ -10,6 +10,26 @@ Hệ thống quản lý thi trắc nghiệm trực tuyến – Nhóm 25, môn *C
 
 Chạy kiểu này: **Docker chỉ chạy PostgreSQL**, còn backend (uvicorn) và frontend (Vite) chạy thẳng trên máy để dễ sửa code và debug.
 
+## Tính năng
+
+**Học sinh**
+
+- Đăng ký / đăng nhập, xem và đổi mật khẩu
+- Vào phòng thi bằng mã do giáo viên cấp
+- Làm bài: đồng hồ đếm ngược do server đẩy qua WebSocket, tự lưu đáp án, cảnh báo rời trang, tự nộp khi hết giờ
+- Bảng điều hướng câu hỏi, xem lại từng câu kèm đáp án đúng sau khi nộp
+- Lịch sử làm bài và điểm
+
+**Giáo viên**
+
+- Kho câu hỏi: thêm / sửa / xoá / tìm kiếm, mỗi câu 2–6 đáp án với đúng 1 đáp án đúng
+- Tạo đề thi: chọn câu hỏi từ kho, đặt điểm từng câu, đặt thời lượng và cửa sổ thi
+- Công bố / sửa / xoá đề
+- **Phòng thi**: tạo phòng cho một đề, gán sinh viên hoặc để sinh viên tự vào bằng mã, mở / đóng phòng, **đảo thứ tự câu hỏi riêng cho từng thí sinh**, xem danh sách thí sinh và trạng thái làm bài, bảng điểm + xuất CSV
+- Bảng điểm theo đề, xuất CSV
+
+**Admin** — như giáo viên, thêm quản lý người dùng (tạo, đổi vai trò, đặt lại mật khẩu, xoá).
+
 ## 1. Yêu cầu cài đặt
 
 | Công cụ | Phiên bản | Kiểm tra |
@@ -37,7 +57,7 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1          # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
 copy .env.example .env                # không bắt buộc, mặc định đã khớp Docker; macOS/Linux: cp .env.example .env
-python -m app.seed 50                 # nạp 1 admin, 1 giáo viên, 50 sinh viên, 10 câu hỏi, 1 đề (chỉ cần chạy 1 lần)
+python -m app.seed 50                 # nạp 1 admin, 1 giáo viên, 50 sinh viên, 10 câu hỏi, 1 đề và 1 phòng thi (chỉ cần chạy 1 lần)
 uvicorn app.main:app --reload --port 8000
 ```
 
@@ -67,7 +87,15 @@ Mở http://localhost:5173. Frontend gọi API tại `http://localhost:8000`; n�
 | Giáo viên | `teacher01` | `Teacher@123` |
 | Sinh viên | `student01` đến `student50` | `Student@123` |
 
-Thử nhanh luồng thi: đăng nhập `student01` → "Làm bài" → chọn đáp án (tự lưu) → "Nộp bài". Đăng nhập `teacher01` → "Bảng điểm" để xem điểm và tải CSV. Giáo viên soạn câu hỏi/tạo đề qua Swagger UI (`/docs`, nút **Authorize**).
+### Thử nhanh luồng có phòng thi
+
+1. Đăng nhập `teacher01` → menu **Kho câu hỏi**: thêm vài câu hỏi.
+2. Menu **Đề thi** → *Tạo đề thi*: chọn câu hỏi, đặt thời lượng, lưu rồi bấm **Công bố**.
+3. Menu **Phòng thi** → chọn đề vừa tạo → **Tạo phòng thi** (mã phòng hiện ra, ví dụ `PHONGSAM`), **Mở phòng**.
+4. Đăng nhập `student01` → menu **Vào phòng thi** → nhập mã phòng → **Bắt đầu thi**.
+5. Nộp bài → xem điểm và **Xem lại đáp án**. Quay lại tab giáo viên → mở phòng để xem bảng điểm.
+
+Hai thí sinh khác nhau vào cùng một phòng sẽ thấy **thứ tự câu hỏi khác nhau**, nhưng tải lại trang (F5) thì thứ tự không đổi.
 
 ## 6. Kiểm thử
 
@@ -82,7 +110,7 @@ pytest -v                                         # chạy tất cả, gồm tes
 | --- | --- | --- |
 | `backend/tests/unit/` | Test quy tắc nghiệp vụ và use case bằng repository giả trong bộ nhớ | Không |
 | `backend/tests/test_architecture.py` | Kiểm tra ranh giới tầng (domain không import FastAPI/SQLAlchemy...) | Không |
-| `backend/tests/integration/` | 18 ca T01–T18 gọi API thật qua `TestClient` | Có: `docker compose up -d db` |
+| `backend/tests/integration/` | Các ca T01–T32 gọi API thật qua `TestClient` | Có: `docker compose up -d db` |
 
 Test tích hợp dùng database riêng `exam_test`, được xoá và tạo lại mỗi lần chạy, nên **không đụng vào dữ liệu thật** trong database `exam`.
 
@@ -112,11 +140,14 @@ docker compose exec db psql -U exam -d exam -c "SELECT state, count(*) FROM pg_s
 | --- | --- | --- |
 | `DATABASE_URL` | `postgresql+asyncpg://exam:exam@localhost:5432/exam` | Chuỗi kết nối PostgreSQL (khớp `docker-compose.yml`) |
 | `SECRET_KEY` | giá trị phát triển | Khoá ký JWT, đổi khi triển khai thật |
+| `JWT_ALGORITHM` | `HS256` | Thuật toán ký token |
 | `TOKEN_EXPIRE_MINUTES` | `120` | Thời hạn token |
+| `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Danh sách origin được phép gọi API |
 | `CACHE_ENABLED`, `CACHE_TTL_SECONDS` | `true`, `60` | Bật/tắt và thời hạn cache đề |
-| `RATE_LIMIT_ENABLED` | `true` | Giới hạn 10 lần đăng nhập mỗi phút mỗi IP |
+| `RATE_LIMIT_ENABLED`, `LOGIN_RATE_LIMIT`, `LOGIN_RATE_WINDOW_SECONDS` | `true`, `10`, `60` | Giới hạn số lần đăng nhập mỗi IP |
 | `DB_POOL_SIZE`, `DB_MAX_OVERFLOW` | `20`, `20` | Kích thước pool PostgreSQL |
 | `EXPIRY_SCAN_SECONDS` | `5` | Chu kỳ quét bài quá hạn |
+| `SUBMIT_GRACE_SECONDS` | `5` | Cửa sổ ân hạn cho phép lưu đáp án sau hạn |
 
 ## 9. Lỗi thường gặp
 
@@ -128,6 +159,9 @@ docker compose exec db psql -U exam -d exam -c "SELECT state, count(*) FROM pg_s
 | Seed in "CSDL đã có dữ liệu, bỏ qua" | Bình thường, dữ liệu đã nạp rồi. Muốn nạp lại: `docker compose down -v` rồi chạy lại từ bước 2 |
 | Giao diện báo lỗi mạng / CORS | Backend chưa chạy ở cổng 8000, hoặc frontend chạy cổng khác 5173 (thêm origin vào `CORS_ORIGINS` trong `.env`) |
 | Đăng nhập báo 429 | Quá 10 lần/phút; đợi 1 phút hoặc đặt `RATE_LIMIT_ENABLED=false` |
+| Tạo phòng thi báo "Đề thi chưa được công bố" | Phải bấm **Công bố** trên đề trước khi tạo phòng |
+| Bấm "Tạo phòng" không mở form | Chỉ tạo được phòng cho đề **đã công bố**; kiểm tra danh sách đề ở trang Phòng thi |
+| Thí sinh vào phòng báo 403 | Phòng đã đóng, hoặc sinh viên không thuộc phòng và mã phòng sai |
 
 Dọn dẹp: `docker compose down` (giữ dữ liệu) hoặc `docker compose down -v` (xoá cả dữ liệu).
 
@@ -139,7 +173,7 @@ exam-project/
 ├─ backend/                  # FastAPI theo Clean Architecture
 │  ├─ app/
 │  │  ├─ domain/             # thực thể, quy tắc nghiệp vụ, port và repository (Python thuần)
-│  │  ├─ application/        # use case (đăng nhập, bắt đầu thi, chấm điểm, ...)
+│  │  ├─ application/        # use case (đăng nhập, bắt đầu thi, chấm điểm, phòng thi, ...)
 │  │  ├─ infrastructure/     # PostgreSQL (SQLAlchemy), scrypt, JWT, cache, cấu hình
 │  │  ├─ presentation/api/   # router mỏng, schema Pydantic, dependencies, WebSocket
 │  │  ├─ main.py             # create_app()
@@ -148,13 +182,21 @@ exam-project/
 │  └─ bench/                 # kịch bản đo tải
 ├─ frontend/                 # React + Vite + React Router
 │  └─ src/
-│     ├─ app/                # App, route, ProtectedRoute, AppLayout
+│     ├─ app/                # App, route, ProtectedRoute, AppLayout (menu theo vai trò)
 │     ├─ pages/              # trang mỏng, chỉ ghép feature và component dùng chung
-│     ├─ features/           # auth, exams, attempts, results (api, hook, component riêng)
-│     └─ shared/             # httpClient, hooks, ui (Button, Card, DataTable, ...), styles
+│     ├─ features/           # auth, exams, questions, rooms, attempts, results
+│     └─ shared/             # httpClient, hooks, ui (Button, Card, DataTable, Modal, Toast, ...), styles
 └─ docs/                     # Báo cáo Nhóm 25 (Bao-cao-Nhom25-FastAPI.docx)
 ```
 
 Quy tắc phụ thuộc: backend `presentation → application → domain` và `infrastructure → domain` (domain không import tầng nào); frontend `pages → features → shared`. Backend có test tự động bảo vệ ranh giới này (`tests/test_architecture.py`).
+
+## 11. Vài quyết định thiết kế đáng lưu ý
+
+- **Đảo câu hỏi theo phòng thi**: hạt giống đảo chỉ phụ thuộc `(phòng, thí sinh)` (`rules.shuffle_seed`), không lưu vào CSDL. Nhờ vậy tải lại bài cho ra đúng thứ tự cũ, và xem lại bài cũng khớp với thứ tự đã làm.
+- **Thứ tự câu hỏi lấy từ chính bài làm** chứ không từ tham số request, nên vào phòng rồi F5 (đi qua endpoint của đề) vẫn ra cùng thứ tự.
+- **Đóng phòng không khoá người đang thi**: ai đã có bài làm vẫn vào lại được để nộp tới hạn; chỉ thí sinh chưa bắt đầu mới bị chặn.
+- **Đề đã có bài làm thì không đổi được danh sách câu hỏi** (điểm từng câu đã chốt), còn đề chưa ai làm thì sửa tự do.
+- **Vòng quét nền thu bài quá hạn** (`EXPIRY_SCAN_SECONDS`) phòng trường hợp thí sinh đóng trình duyệt giữa chừng.
 
 Báo cáo đầy đủ: `docs/Bao-cao-Nhom25-FastAPI.docx`.
