@@ -1,5 +1,12 @@
 .field { display: flex; flex-direction: column; gap: 6px; }
-.input { padding: var(--space-2) 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); font: inherit; }
+.input { padding: var(--space-2) 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); font: inherit; width: 100%; background: var(--surface); color: var(--text); }
 .input:focus { outline: 2px solid var(--primary); outline-offset: -1px; }
+.textarea { resize: vertical; min-height: 64px; }
 .invalid { border-color: var(--danger); }
 .error { color: var(--danger); font-size: 0.85rem; }
+
+.row { display: flex; flex-wrap: wrap; gap: var(--space-4); }
+.row > * { flex: 1 1 180px; }
+
+.checkbox { display: flex; align-items: flex-start; gap: var(--space-2); cursor: pointer; font-size: 0.95rem; }
+.checkbox input { margin-top: 3px; cursor: pointer; flex: none; }

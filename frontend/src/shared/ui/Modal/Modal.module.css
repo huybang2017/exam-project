@@ -1,0 +1,12 @@
+.overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45); display: flex; align-items: flex-start; justify-content: center; padding: var(--space-6) var(--space-4); z-index: 20; overflow-y: auto; }
+.dialog { background: var(--surface); border-radius: var(--radius); width: min(560px, 100%); display: flex; flex-direction: column; box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18); }
+.wide { width: min(820px, 100%); }
+
+.header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-4) var(--space-6); border-bottom: 1px solid var(--border); }
+.body { padding: var(--space-6); display: flex; flex-direction: column; gap: var(--space-4); }
+.footer { display: flex; justify-content: flex-end; gap: var(--space-2); padding: var(--space-4) var(--space-6); border-top: 1px solid var(--border); }
+
+@media (max-width: 600px) {
+  .overlay { padding: var(--space-2); }
+  .body { padding: var(--space-4); }
+}
