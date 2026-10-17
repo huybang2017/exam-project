@@ -25,6 +25,10 @@ class Settings(BaseSettings):
     expiry_scan_seconds: float = 5.0  # chu kỳ quét bài hết giờ
     submit_grace_seconds: int = 5  # độ trễ mạng cho phép khi lưu đáp án
 
+    evidence_dir: str = "evidence"  # nơi lưu ảnh bằng chứng giám sát (đã nằm trong .gitignore)
+    evidence_retention_days: int = 30  # quá hạn thì tự xoá
+    evidence_purge_interval_seconds: float = 6 * 3600
+
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
 
 

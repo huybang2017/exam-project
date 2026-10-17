@@ -1,12 +1,24 @@
 """Đổi qua lại giữa mô hình ORM và thực thể nghiệp vụ."""
-from app.domain.entities import Attempt, Choice, Exam, ExamItem, ExamRoom, Question, User
+from app.domain.entities import (
+    Attempt,
+    Choice,
+    Exam,
+    ExamItem,
+    ExamRoom,
+    ProctorSettings,
+    Question,
+    User,
+    Violation,
+)
 from app.infrastructure.db.orm_models import (
     AttemptORM,
     ChoiceORM,
     ExamORM,
     ExamRoomORM,
+    ProctorSettingsORM,
     QuestionORM,
     UserORM,
+    ViolationORM,
 )
 
 
@@ -43,3 +55,11 @@ def to_room(o: ExamRoomORM) -> ExamRoom:
         start_time=o.start_time, end_time=o.end_time, is_open=o.is_open, shuffle=o.shuffle,
         member_ids=[m.user_id for m in o.members], id=o.id,
     )
+
+
+def to_violation(o: ViolationORM) -> Violation:
+    return Violation(o.attempt_id, o.type, o.occurred_at, o.detail, o.counted, o.evidence_key, o.id)
+
+
+def to_proctor_settings(o: ProctorSettingsORM) -> ProctorSettings:
+    return ProctorSettings(o.exam_id, o.enabled, o.require_camera, o.require_fullscreen, o.max_violations)

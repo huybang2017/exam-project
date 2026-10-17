@@ -131,3 +131,28 @@ class AttemptAnswerORM(Base):
     attempt_id: Mapped[int] = mapped_column(ForeignKey("attempts.id", ondelete="CASCADE"), primary_key=True)
     question_id: Mapped[int] = mapped_column(ForeignKey("questions.id"), primary_key=True)
     choice_id: Mapped[int] = mapped_column(ForeignKey("choices.id"))
+
+
+class ProctorSettingsORM(Base):
+    """Cấu hình giám sát theo đề (bảng riêng để không phải đổi bảng `exams` đang có dữ liệu)."""
+
+    __tablename__ = "exam_proctor_settings"
+
+    exam_id: Mapped[int] = mapped_column(ForeignKey("exams.id", ondelete="CASCADE"), primary_key=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    require_camera: Mapped[bool] = mapped_column(Boolean, default=True)
+    require_fullscreen: Mapped[bool] = mapped_column(Boolean, default=True)
+    max_violations: Mapped[int] = mapped_column(Integer, default=5)
+
+
+class ViolationORM(Base):
+    __tablename__ = "violations"
+    __table_args__ = (Index("ix_violation_attempt_time", "attempt_id", "occurred_at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    attempt_id: Mapped[int] = mapped_column(ForeignKey("attempts.id", ondelete="CASCADE"), index=True)
+    type: Mapped[str] = mapped_column(String(30))
+    occurred_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    detail: Mapped[str] = mapped_column(String(300), default="")
+    counted: Mapped[bool] = mapped_column(Boolean, default=False)
+    evidence_key: Mapped[str | None] = mapped_column(String(100), nullable=True)
