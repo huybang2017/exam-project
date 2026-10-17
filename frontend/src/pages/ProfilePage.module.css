@@ -1,0 +1,10 @@
+.info { display: grid; grid-template-columns: 160px 1fr; gap: var(--space-2) var(--space-4); margin: 0; }
+.info dt { color: var(--muted); font-size: 0.9rem; }
+.info dd { margin: 0; }
+
+.form { display: flex; flex-direction: column; gap: var(--space-3); max-width: 380px; }
+
+@media (max-width: 600px) {
+  .info { grid-template-columns: 1fr; gap: var(--space-1); }
+  .info dd { margin-bottom: var(--space-2); }
+}

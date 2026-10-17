@@ -1,23 +1,30 @@
+import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { useAttemptResult } from "../features/attempts/useAttemptResult.js";
+import AnswerReview from "../features/attempts/AnswerReview.jsx";
 import ResultSummary from "../features/attempts/ResultSummary.jsx";
+import { useAttemptResult } from "../features/attempts/useAttemptResult.js";
 import { AsyncBoundary, Button } from "../shared/ui";
 
+/** Trang kết quả: điểm số và xem lại từng câu sau khi nộp bài. */
 export default function ResultPage() {
   const { attemptId } = useParams();
-  const { data: result, loading, error } = useAttemptResult(attemptId);
+  const [tab, setTab] = useState("summary");
+  const result = useAttemptResult(attemptId);
 
   return (
-    <AsyncBoundary loading={loading} error={error} loadingLabel="Đang tải kết quả...">
-      {result && (
-        <ResultSummary
-          result={result}
-          actions={
-            <Button as={Link} to="/">
-              Về danh sách đề
-            </Button>
-          }
-        />
+    <AsyncBoundary loading={result.loading} error={result.error} onRetry={result.reload}>
+      {result.data && (
+        <>
+          <AnswerReview
+            attemptId={attemptId}
+            summary={<ResultSummary result={result.data} />}
+            tab={tab}
+            onTabChange={setTab}
+          />
+          <Button as={Link} to="/" variant="secondary">
+            Về danh sách đề
+          </Button>
+        </>
       )}
     </AsyncBoundary>
   );

@@ -1,11 +1,14 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useAuth } from "../features/auth/AuthContext.jsx";
 import { useMyAttempts } from "../features/attempts/useMyAttempts.js";
+import ExamForm from "../features/exams/ExamForm.jsx";
 import ExamList from "../features/exams/ExamList.jsx";
 import StudentExamActions from "../features/exams/StudentExamActions.jsx";
 import TeacherExamActions from "../features/exams/TeacherExamActions.jsx";
+import { examsApi } from "../features/exams/examsApi.js";
 import { useExams } from "../features/exams/useExams.js";
-import { Alert, AsyncBoundary, PageHeader } from "../shared/ui";
+import { Alert, AsyncBoundary, Button, ConfirmDialog, PageHeader, useToast } from "../shared/ui";
+import { useAction } from "../shared/hooks/useAction.js";
 
 /** Trang chủ: cùng một ExamList, khác nhau ở hành động theo vai trò. */
 export default function ExamsPage() {
@@ -13,12 +16,62 @@ export default function ExamsPage() {
   const isStudent = user.role === "student";
   const exams = useExams();
   const attempts = useMyAttempts({ enabled: isStudent });
+  const toast = useToast();
   const [actionError, setActionError] = useState(null);
+  const [editing, setEditing] = useState(null); // null | "new" | ExamDetail
+  const [deleting, setDeleting] = useState(null);
+  const remove = useAction((id) => examsApi.remove(id));
+
+  const save = useAction(async (payload) => {
+    if (editing === "new") return examsApi.create(payload);
+    return examsApi.update(editing.id, payload);
+  });
+
+  const submitExam = useCallback(
+    async (payload) => {
+      try {
+        await save.execute(payload);
+        toast.success(editing === "new" ? "Đã tạo đề thi" : "Đã cập nhật đề thi");
+        exams.reload();
+        return true;
+      } catch (err) {
+        setActionError(err);
+        return false;
+      }
+    },
+    [editing, exams, save, toast]
+  );
+
+  /** Sửa đề cần cả danh sách câu hỏi và điểm từng câu nên phải gọi endpoint chi tiết. */
+  const openEditor = useCallback(async (exam) => {
+    setActionError(null);
+    try {
+      setEditing(exam === "new" ? "new" : await examsApi.detail(exam.id));
+    } catch (err) {
+      setActionError(err);
+    }
+  }, []);
+
+  const confirmDelete = useCallback(async () => {
+    try {
+      await remove.execute(deleting.id);
+      toast.success("Đã xoá đề thi");
+      setDeleting(null);
+      exams.reload();
+    } catch (err) {
+      toast.error(err.message);
+    }
+  }, [deleting, exams, remove, toast]);
 
   return (
     <>
-      <PageHeader title={isStudent ? "Đề thi dành cho bạn" : "Đề thi của tôi"} />
+      <PageHeader
+        title={isStudent ? "Đề thi dành cho bạn" : "Đề thi của tôi"}
+        subtitle={isStudent ? "Chọn một đề để bắt đầu làm bài" : "Tạo đề, công bố và mở phòng thi cho học sinh"}
+        actions={!isStudent && <Button onClick={() => openEditor("new")}>+ Tạo đề thi</Button>}
+      />
       {actionError && <Alert onClose={() => setActionError(null)}>{actionError.message}</Alert>}
+
       <AsyncBoundary
         loading={exams.loading || attempts.loading}
         error={exams.error || attempts.error}
@@ -26,6 +79,11 @@ export default function ExamsPage() {
           exams.reload();
           attempts.reload();
         }}
+        isEmpty={exams.exams.length === 0}
+        emptyTitle={isStudent ? "Chưa có đề thi nào" : "Bạn chưa tạo đề thi nào"}
+        emptyDescription={
+          isStudent ? "Khi giáo viên công bố đề, bạn sẽ thấy ở đây." : "Bấm “Tạo đề thi” để soạn đề đầu tiên."
+        }
       >
         <ExamList
           exams={exams.exams}
@@ -34,11 +92,39 @@ export default function ExamsPage() {
             isStudent ? (
               <StudentExamActions exam={exam} attempt={attempts.byExam[exam.id]} />
             ) : (
-              <TeacherExamActions exam={exam} onChanged={exams.reload} onError={setActionError} />
+              <TeacherExamActions
+                exam={exam}
+                onChanged={exams.reload}
+                onError={setActionError}
+                onEdit={openEditor}
+                onDelete={setDeleting}
+              />
             )
           }
         />
       </AsyncBoundary>
+
+      <ExamForm
+        open={editing !== null}
+        exam={editing === "new" ? null : editing}
+        onSubmit={submitExam}
+        onClose={() => setEditing(null)}
+      />
+
+      <ConfirmDialog
+        open={deleting !== null}
+        title="Xoá đề thi?"
+        message={
+          deleting
+            ? `“${deleting.title}” sẽ bị xoá. Đề đã có bài làm hoặc còn phòng thi thì không xoá được.`
+            : ""
+        }
+        confirmLabel="Xoá"
+        tone="danger"
+        loading={remove.loading}
+        onConfirm={confirmDelete}
+        onCancel={() => setDeleting(null)}
+      />
     </>
   );
 }
