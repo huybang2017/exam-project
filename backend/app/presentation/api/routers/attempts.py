@@ -8,12 +8,13 @@ from app.presentation.api.dependencies import (
     GetAttemptDep,
     GetAttemptResultDep,
     ListMyAttemptsDep,
+    ReviewAttemptDep,
     SaveAnswersDep,
     StartAttemptDep,
     Student,
     SubmitAttemptDep,
 )
-from app.presentation.api.schemas.attempts import AnswersIn, AttemptDetail, AttemptOut, ResultOut
+from app.presentation.api.schemas.attempts import AnswersIn, AttemptDetail, AttemptOut, ResultOut, ReviewOut
 
 log = logging.getLogger("exam.notify")
 router = APIRouter(tags=["Attempts (làm bài thi)"])
@@ -61,3 +62,11 @@ async def submit(attempt_id: int, background: BackgroundTasks, use_case: SubmitA
 @router.get("/api/attempts/{attempt_id}/result", response_model=ResultOut)
 async def attempt_result(attempt_id: int, use_case: GetAttemptResultDep, user: CurrentUser):
     return ResultOut.from_result(await use_case.execute(attempt_id, user.id))
+
+
+@router.get("/api/attempts/{attempt_id}/review", response_model=ReviewOut)
+async def attempt_review(attempt_id: int, use_case: ReviewAttemptDep, user: Student):
+    """Xem lại từng câu kèm đáp án đúng. Chỉ mở sau khi đã nộp bài."""
+    attempt, questions = await use_case.execute(attempt_id, user.id)
+    return ReviewOut(attempt_id=attempt.id, exam_id=attempt.exam_id, score=attempt.score,
+                     auto_submitted=attempt.auto_submitted, questions=questions)

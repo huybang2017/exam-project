@@ -3,8 +3,16 @@ from datetime import datetime
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
-from app.domain.entities import Attempt, ExamResultRow, GradeInputs
+from app.domain import rules
+from app.domain.entities import (
+    Attempt,
+    ChoiceReview,
+    ExamResultRow,
+    GradeInputs,
+    QuestionReview,
+)
 from app.domain.errors import DuplicateAttemptError
 from app.infrastructure.db.mappers import to_attempt
 from app.infrastructure.db.orm_models import (
@@ -12,6 +20,7 @@ from app.infrastructure.db.orm_models import (
     AttemptORM,
     ChoiceORM,
     ExamQuestionORM,
+    QuestionORM,
     UserORM,
 )
 
@@ -21,8 +30,8 @@ class SqlAlchemyAttemptRepository:
         self.session = session
 
     async def add(self, attempt: Attempt) -> Attempt:
-        orm = AttemptORM(exam_id=attempt.exam_id, user_id=attempt.user_id, started_at=attempt.started_at,
-                         deadline=attempt.deadline)
+        orm = AttemptORM(exam_id=attempt.exam_id, user_id=attempt.user_id, room_id=attempt.room_id,
+                         started_at=attempt.started_at, deadline=attempt.deadline)
         self.session.add(orm)
         try:
             await self.session.flush()
@@ -120,3 +129,59 @@ class SqlAlchemyAttemptRepository:
         return [
             ExamResultRow(u.id, u.username, u.full_name, a.score, a.submitted_at, a.auto_submitted) for a, u in rows
         ]
+
+    async def results_for_room(self, room_id: int) -> list[ExamResultRow]:
+        rows = (
+            await self.session.execute(
+                select(AttemptORM, UserORM)
+                .join(UserORM, UserORM.id == AttemptORM.user_id)
+                .where(AttemptORM.room_id == room_id)
+                .order_by(UserORM.username)
+            )
+        ).all()
+        return [
+            ExamResultRow(u.id, u.username, u.full_name, a.score, a.submitted_at, a.auto_submitted) for a, u in rows
+        ]
+
+    async def reviews(self, attempt: Attempt) -> tuple[QuestionReview, ...]:
+        """Dựng danh sách xem lại từng câu, giữ đúng thứ tự thí sinh đã làm (có áp dụng đảo của phòng thi)."""
+        points = dict(
+            (
+                await self.session.execute(
+                    select(ExamQuestionORM.question_id, ExamQuestionORM.points).where(
+                        ExamQuestionORM.exam_id == attempt.exam_id
+                    )
+                )
+            ).all()
+        )
+        chosen = await self.saved_answers(attempt.id)
+        rows = (
+            await self.session.execute(
+                select(QuestionORM)
+                .options(selectinload(QuestionORM.choices))
+                .where(QuestionORM.id.in_(list(points)))
+            )
+        ).scalars().all()
+        by_id = {r.id: r for r in rows}
+        order = self._display_order(attempt, list(points))
+        out = []
+        for qid in order:
+            orm = by_id.get(qid)
+            if orm is None:
+                continue
+            picked = chosen.get(qid)
+            choices = tuple(
+                ChoiceReview(c.id, c.text, c.is_correct, c.id == picked) for c in orm.choices
+            )
+            out.append(
+                QuestionReview(qid, orm.content, points[qid],
+                               any(c.is_correct and c.chosen for c in choices), choices)
+            )
+        return tuple(out)
+
+    @staticmethod
+    def _display_order(attempt: Attempt, question_ids: list[int]) -> list[int]:
+        """Cùng công thức seed như lúc bắt đầu thi, nên xem lại bài khớp đúng thứ tự đã làm."""
+        if attempt.room_id is None:
+            return question_ids
+        return rules.shuffled_order(question_ids, rules.shuffle_seed(attempt.room_id, attempt.user_id))

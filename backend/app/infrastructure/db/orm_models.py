@@ -87,11 +87,42 @@ class AttemptORM(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     exam_id: Mapped[int] = mapped_column(ForeignKey("exams.id"), index=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    room_id: Mapped[int | None] = mapped_column(ForeignKey("exam_rooms.id"), nullable=True, index=True)
     started_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     deadline: Mapped[datetime] = mapped_column(DateTime)
     submitted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     score: Mapped[float | None] = mapped_column(Float, nullable=True)  # thang 10
     auto_submitted: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class ExamRoomORM(Base):
+    """Phòng thi: một kỳ ngồi thi của một đề."""
+
+    __tablename__ = "exam_rooms"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    exam_id: Mapped[int] = mapped_column(ForeignKey("exams.id"), index=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    name: Mapped[str] = mapped_column(String(200))
+    code: Mapped[str] = mapped_column(String(20), unique=True, index=True)
+    start_time: Mapped[datetime] = mapped_column(DateTime)
+    end_time: Mapped[datetime] = mapped_column(DateTime)
+    is_open: Mapped[bool] = mapped_column(Boolean, default=False)
+    shuffle: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    members: Mapped[list["ExamRoomMemberORM"]] = relationship(
+        back_populates="room", cascade="all, delete-orphan"
+    )
+
+
+class ExamRoomMemberORM(Base):
+    __tablename__ = "exam_room_members"
+
+    room_id: Mapped[int] = mapped_column(ForeignKey("exam_rooms.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True)
+
+    room: Mapped[ExamRoomORM] = relationship(back_populates="members")
 
 
 class AttemptAnswerORM(Base):

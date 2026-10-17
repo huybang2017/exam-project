@@ -10,14 +10,35 @@ from app.application.use_cases.attempts import (
     GetAttempt,
     GetAttemptResult,
     ListMyAttempts,
+    ReviewAttempt,
     SaveAnswers,
     StartAttempt,
+    StartRoomAttempt,
     SubmitAttempt,
 )
 from app.application.use_cases.auth import Authenticate, Login, RegisterStudent
-from app.application.use_cases.exams import CreateExam, ExamResults, GetExamDetail, ListExams, PublishExam
-from app.application.use_cases.questions import CreateQuestion, DeleteQuestion, GetQuestion, SearchQuestions
-from app.application.use_cases.users import CreateUser, ListUsers
+from app.application.use_cases.exams import (
+    CreateExam,
+    DeleteExam,
+    ExamResults,
+    GetExamDetail,
+    ListExams,
+    PublishExam,
+    UpdateExam,
+)
+from app.application.use_cases.questions import CreateQuestion, DeleteQuestion, GetQuestion, SearchQuestions, UpdateQuestion
+from app.application.use_cases.rooms import (
+    CreateRoom,
+    DeleteRoom,
+    GetRoom,
+    JoinRoom,
+    ListRooms,
+    RoomResults,
+    SetRoomMembers,
+    SetRoomOpen,
+    UpdateRoom,
+)
+from app.application.use_cases.users import ChangeMyPassword, CreateUser, DeleteUser, ListUsers, UpdateUser
 from app.domain import rules
 from app.domain.entities import ROLE_ADMIN, ROLE_STUDENT, ROLE_TEACHER, User
 from app.domain.repositories import UnitOfWork
@@ -100,6 +121,18 @@ def _create_user(uow: UowDep) -> CreateUser:
     return CreateUser(uow, hasher)
 
 
+def _update_user(uow: UowDep) -> UpdateUser:
+    return UpdateUser(uow, hasher)
+
+
+def _delete_user(uow: UowDep) -> DeleteUser:
+    return DeleteUser(uow)
+
+
+def _change_my_password(uow: UowDep) -> ChangeMyPassword:
+    return ChangeMyPassword(uow, hasher)
+
+
 def _create_question(uow: UowDep) -> CreateQuestion:
     return CreateQuestion(uow)
 
@@ -112,12 +145,24 @@ def _get_question(uow: UowDep) -> GetQuestion:
     return GetQuestion(uow)
 
 
+def _update_question(uow: UowDep) -> UpdateQuestion:
+    return UpdateQuestion(uow, exam_cache)
+
+
 def _delete_question(uow: UowDep) -> DeleteQuestion:
     return DeleteQuestion(uow)
 
 
 def _create_exam(uow: UowDep) -> CreateExam:
     return CreateExam(uow)
+
+
+def _update_exam(uow: UowDep) -> UpdateExam:
+    return UpdateExam(uow, exam_cache)
+
+
+def _delete_exam(uow: UowDep) -> DeleteExam:
+    return DeleteExam(uow, exam_cache)
 
 
 def _list_exams(uow: UowDep) -> ListExams:
@@ -134,6 +179,46 @@ def _publish_exam(uow: UowDep) -> PublishExam:
 
 def _exam_results(uow: UowDep) -> ExamResults:
     return ExamResults(uow)
+
+
+def _create_room(uow: UowDep) -> CreateRoom:
+    return CreateRoom(uow, clock)
+
+
+def _list_rooms(uow: UowDep) -> ListRooms:
+    return ListRooms(uow)
+
+
+def _get_room(uow: UowDep) -> GetRoom:
+    return GetRoom(uow)
+
+
+def _update_room(uow: UowDep) -> UpdateRoom:
+    return UpdateRoom(uow, clock)
+
+
+def _set_room_members(uow: UowDep) -> SetRoomMembers:
+    return SetRoomMembers(uow)
+
+
+def _join_room(uow: UowDep) -> JoinRoom:
+    return JoinRoom(uow)
+
+
+def _set_room_open(uow: UowDep) -> SetRoomOpen:
+    return SetRoomOpen(uow)
+
+
+def _delete_room(uow: UowDep) -> DeleteRoom:
+    return DeleteRoom(uow)
+
+
+def _room_results(uow: UowDep) -> RoomResults:
+    return RoomResults(uow)
+
+
+def _start_room_attempt(uow: UowDep) -> StartRoomAttempt:
+    return StartRoomAttempt(uow, exam_cache, clock, attempt_policy)
 
 
 def _start_attempt(uow: UowDep) -> StartAttempt:
@@ -160,22 +245,43 @@ def _get_attempt_result(uow: UowDep) -> GetAttemptResult:
     return GetAttemptResult(uow, clock)
 
 
+def _review_attempt(uow: UowDep) -> ReviewAttempt:
+    return ReviewAttempt(uow)
+
+
 RegisterStudentDep = Annotated[RegisterStudent, Depends(_register_student)]
 LoginDep = Annotated[Login, Depends(_login)]
 ListUsersDep = Annotated[ListUsers, Depends(_list_users)]
 CreateUserDep = Annotated[CreateUser, Depends(_create_user)]
+UpdateUserDep = Annotated[UpdateUser, Depends(_update_user)]
+DeleteUserDep = Annotated[DeleteUser, Depends(_delete_user)]
+ChangeMyPasswordDep = Annotated[ChangeMyPassword, Depends(_change_my_password)]
 CreateQuestionDep = Annotated[CreateQuestion, Depends(_create_question)]
 SearchQuestionsDep = Annotated[SearchQuestions, Depends(_search_questions)]
 GetQuestionDep = Annotated[GetQuestion, Depends(_get_question)]
+UpdateQuestionDep = Annotated[UpdateQuestion, Depends(_update_question)]
 DeleteQuestionDep = Annotated[DeleteQuestion, Depends(_delete_question)]
 CreateExamDep = Annotated[CreateExam, Depends(_create_exam)]
+UpdateExamDep = Annotated[UpdateExam, Depends(_update_exam)]
+DeleteExamDep = Annotated[DeleteExam, Depends(_delete_exam)]
 ListExamsDep = Annotated[ListExams, Depends(_list_exams)]
 GetExamDetailDep = Annotated[GetExamDetail, Depends(_get_exam_detail)]
 PublishExamDep = Annotated[PublishExam, Depends(_publish_exam)]
 ExamResultsDep = Annotated[ExamResults, Depends(_exam_results)]
+CreateRoomDep = Annotated[CreateRoom, Depends(_create_room)]
+ListRoomsDep = Annotated[ListRooms, Depends(_list_rooms)]
+GetRoomDep = Annotated[GetRoom, Depends(_get_room)]
+UpdateRoomDep = Annotated[UpdateRoom, Depends(_update_room)]
+SetRoomMembersDep = Annotated[SetRoomMembers, Depends(_set_room_members)]
+JoinRoomDep = Annotated[JoinRoom, Depends(_join_room)]
+SetRoomOpenDep = Annotated[SetRoomOpen, Depends(_set_room_open)]
+DeleteRoomDep = Annotated[DeleteRoom, Depends(_delete_room)]
+RoomResultsDep = Annotated[RoomResults, Depends(_room_results)]
+StartRoomAttemptDep = Annotated[StartRoomAttempt, Depends(_start_room_attempt)]
 StartAttemptDep = Annotated[StartAttempt, Depends(_start_attempt)]
 GetAttemptDep = Annotated[GetAttempt, Depends(_get_attempt)]
 ListMyAttemptsDep = Annotated[ListMyAttempts, Depends(_list_my_attempts)]
 SaveAnswersDep = Annotated[SaveAnswers, Depends(_save_answers)]
 SubmitAttemptDep = Annotated[SubmitAttempt, Depends(_submit_attempt)]
 GetAttemptResultDep = Annotated[GetAttemptResult, Depends(_get_attempt_result)]
+ReviewAttemptDep = Annotated[ReviewAttempt, Depends(_review_attempt)]

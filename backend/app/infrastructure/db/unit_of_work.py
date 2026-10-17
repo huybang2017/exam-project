@@ -3,6 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.infrastructure.db.repositories.attempt_repository import SqlAlchemyAttemptRepository
 from app.infrastructure.db.repositories.exam_repository import SqlAlchemyExamRepository
 from app.infrastructure.db.repositories.question_repository import SqlAlchemyQuestionRepository
+from app.infrastructure.db.repositories.room_repository import SqlAlchemyRoomRepository
 from app.infrastructure.db.repositories.user_repository import SqlAlchemyUserRepository
 
 
@@ -17,6 +18,7 @@ class SqlAlchemyUnitOfWork:
         self.users = SqlAlchemyUserRepository(self.session)
         self.questions = SqlAlchemyQuestionRepository(self.session)
         self.exams = SqlAlchemyExamRepository(self.session)
+        self.rooms = SqlAlchemyRoomRepository(self.session)
         self.attempts = SqlAlchemyAttemptRepository(self.session)
         return self
 

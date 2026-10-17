@@ -1,6 +1,13 @@
 """Đổi qua lại giữa mô hình ORM và thực thể nghiệp vụ."""
-from app.domain.entities import Attempt, Choice, Exam, ExamItem, Question, User
-from app.infrastructure.db.orm_models import AttemptORM, ChoiceORM, ExamORM, QuestionORM, UserORM
+from app.domain.entities import Attempt, Choice, Exam, ExamItem, ExamRoom, Question, User
+from app.infrastructure.db.orm_models import (
+    AttemptORM,
+    ChoiceORM,
+    ExamORM,
+    ExamRoomORM,
+    QuestionORM,
+    UserORM,
+)
 
 
 def to_user(o: UserORM) -> User:
@@ -25,4 +32,14 @@ def to_exam(o: ExamORM) -> Exam:
 
 
 def to_attempt(o: AttemptORM) -> Attempt:
-    return Attempt(o.exam_id, o.user_id, o.started_at, o.deadline, o.submitted_at, o.score, o.auto_submitted, o.id)
+    return Attempt(exam_id=o.exam_id, user_id=o.user_id, started_at=o.started_at, deadline=o.deadline,
+                   submitted_at=o.submitted_at, score=o.score, auto_submitted=o.auto_submitted,
+                   id=o.id, room_id=o.room_id)
+
+
+def to_room(o: ExamRoomORM) -> ExamRoom:
+    return ExamRoom(
+        exam_id=o.exam_id, owner_id=o.owner_id, name=o.name, code=o.code,
+        start_time=o.start_time, end_time=o.end_time, is_open=o.is_open, shuffle=o.shuffle,
+        member_ids=[m.user_id for m in o.members], id=o.id,
+    )

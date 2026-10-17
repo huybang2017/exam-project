@@ -9,6 +9,7 @@ from app.presentation.api.dependencies import (
     GetQuestionDep,
     SearchQuestionsDep,
     Teacher,
+    UpdateQuestionDep,
 )
 from app.presentation.api.schemas.common import Page
 from app.presentation.api.schemas.questions import QuestionIn, QuestionOut
@@ -37,6 +38,14 @@ async def list_questions(
 @router.get("/{question_id}", response_model=QuestionOut)
 async def get_question(question_id: int, use_case: GetQuestionDep, _: Teacher):
     return QuestionOut.model_validate(await use_case.execute(question_id))
+
+
+@router.put("/{question_id}", response_model=QuestionOut)
+async def update_question(question_id: int, data: QuestionIn, use_case: UpdateQuestionDep, _: Teacher):
+    """Sửa câu hỏi. Câu đang nằm trong một đề thi sẽ bị từ chối."""
+    question = await use_case.execute(question_id, data.content,
+                                       [NewChoice(c.text, c.is_correct) for c in data.choices])
+    return QuestionOut.model_validate(question)
 
 
 @router.delete("/{question_id}", status_code=status.HTTP_204_NO_CONTENT)

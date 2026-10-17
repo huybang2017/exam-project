@@ -1,4 +1,4 @@
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -12,7 +12,7 @@ from app.domain.entities import (
     User,
 )
 from app.infrastructure.db.mappers import to_exam, to_question
-from app.infrastructure.db.orm_models import ChoiceORM, ExamORM, ExamQuestionORM, QuestionORM
+from app.infrastructure.db.orm_models import AttemptORM, ChoiceORM, ExamORM, ExamQuestionORM, QuestionORM
 
 
 class SqlAlchemyExamRepository:
@@ -88,3 +88,26 @@ class SqlAlchemyExamRepository:
             )
         ).all()
         return {(cid, qid) for cid, qid in rows}
+
+    async def replace_items(self, exam: Exam) -> None:
+        orm = (
+            await self.session.execute(select(ExamORM).options(selectinload(ExamORM.items)).where(ExamORM.id == exam.id))
+        ).scalar_one()
+        orm.items.clear()  # cascade="all, delete-orphan" -> xoá các dòng exam_questions cũ
+        orm.items = [ExamQuestionORM(question_id=i.question_id, points=i.points, position=i.position) for i in exam.items]
+        await self.session.flush()
+
+    async def count_attempts(self, exam_id: int) -> int:
+        return (
+            await self.session.execute(
+                select(func.count()).select_from(AttemptORM).where(AttemptORM.exam_id == exam_id)
+            )
+        ).scalar_one()
+
+    async def delete(self, exam_id: int) -> None:
+        orm = (
+            await self.session.execute(select(ExamORM).options(selectinload(ExamORM.items)).where(ExamORM.id == exam_id))
+        ).scalar_one_or_none()
+        if orm is not None:
+            await self.session.delete(orm)
+            await self.session.flush()

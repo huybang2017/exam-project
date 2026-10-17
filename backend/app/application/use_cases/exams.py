@@ -3,7 +3,7 @@ from datetime import datetime
 from app.application.dto import NewExamItem
 from app.domain import rules
 from app.domain.entities import Exam, ExamItem, ExamResultRow, Question, User
-from app.domain.errors import InvalidError, NotFoundError
+from app.domain.errors import ConflictError, InvalidError, NotFoundError
 from app.domain.ports import Clock, ExamQuestionCache
 from app.domain.repositories import UnitOfWork
 
@@ -30,6 +30,7 @@ class CreateExam:
         end_time: datetime,
         items: list[NewExamItem],
     ) -> Exam:
+        rules.ensure_exam_window(start_time, end_time)
         ids = [i.question_id for i in items]
         if len(set(ids)) != len(ids):
             raise InvalidError("Có câu hỏi bị trùng trong đề")
@@ -48,6 +49,60 @@ class CreateExam:
         )
         await self.uow.commit()
         return exam
+
+
+class UpdateExam:
+    """Sửa đề. Chỉ đổi được danh sách câu hỏi khi đề chưa có ai làm (đề đã thi thì điểm từng câu phải giữ nguyên)."""
+
+    def __init__(self, uow: UnitOfWork, cache: ExamQuestionCache) -> None:
+        self.uow, self.cache = uow, cache
+
+    async def execute(
+        self,
+        exam_id: int,
+        owner: User,
+        title: str,
+        description: str,
+        duration_minutes: int,
+        start_time: datetime,
+        end_time: datetime,
+        items: list[NewExamItem],
+    ) -> Exam:
+        exam = await load_owned_exam(self.uow, exam_id, owner)
+        rules.ensure_exam_window(start_time, end_time)
+        ids = [i.question_id for i in items]
+        if len(set(ids)) != len(ids):
+            raise InvalidError("Có câu hỏi bị trùng trong đề")
+        if await self.uow.questions.count_existing(ids) != len(ids):
+            raise InvalidError("Có question_id không tồn tại")
+        if await self.uow.exams.count_attempts(exam_id) > 0:
+            # Đề đã có bài làm: đổi câu hỏi hoặc điểm từng câu sẽ làm sai điểm các bài đã chấm
+            if {i.question_id: i.points for i in items} != {i.question_id: i.points for i in exam.items}:
+                raise ConflictError("Đề đã có bài làm, không thể đổi câu hỏi hoặc điểm từng câu")
+
+        exam.title, exam.description = title, description
+        exam.duration_minutes, exam.start_time, exam.end_time = duration_minutes, start_time, end_time
+        await self.uow.exams.save(exam)
+        await self.uow.exams.replace_items(exam)
+        exam.items = [ExamItem(i.question_id, i.points, n) for n, i in enumerate(items)]
+        await self.uow.commit()
+        self.cache.invalidate(exam_id)
+        return exam
+
+
+class DeleteExam:
+    def __init__(self, uow: UnitOfWork, cache: ExamQuestionCache) -> None:
+        self.uow, self.cache = uow, cache
+
+    async def execute(self, exam_id: int, owner: User) -> None:
+        await load_owned_exam(self.uow, exam_id, owner)
+        if await self.uow.exams.count_attempts(exam_id) > 0:
+            raise ConflictError("Đề đã có bài làm, không thể xoá")
+        if await self.uow.rooms.has_rooms_for_exam(exam_id):
+            raise ConflictError("Đề còn phòng thi, không thể xoá")
+        await self.uow.exams.delete(exam_id)
+        await self.uow.commit()
+        self.cache.invalidate(exam_id)
 
 
 class ListExams:

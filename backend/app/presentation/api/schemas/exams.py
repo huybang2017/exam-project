@@ -43,8 +43,17 @@ class ExamOut(BaseModel):
                    question_count=len(e.items))
 
 
+class ExamItemOut(BaseModel):
+    """Một câu hỏi trong đề kèm điểm và thứ tự hiển thị - cần cho form sửa đề."""
+
+    question_id: int
+    points: float
+    position: int
+
+
 class ExamDetail(ExamOut):
     questions: list[QuestionOut]
+    items: list[ExamItemOut]
 
 
 class ExamResultRow(BaseModel):

@@ -61,10 +61,27 @@ class Attempt:
     score: float | None = None
     auto_submitted: bool = False
     id: int | None = None
+    room_id: int | None = None  # None nghĩa là thi trực tiếp, không qua phòng
 
     @property
     def is_submitted(self) -> bool:
         return self.submitted_at is not None
+
+
+@dataclass
+class ExamRoom:
+    """Phòng thi: một kỳ ngồi thi cụ thể của một đề. Sinh viên vào phòng bằng mã, giáo viên mở/đóng phòng."""
+
+    exam_id: int
+    owner_id: int
+    name: str
+    code: str
+    start_time: datetime
+    end_time: datetime
+    is_open: bool = False
+    shuffle: bool = True  # đảo thứ tự câu hỏi riêng cho từng thí sinh
+    member_ids: list[int] = field(default_factory=list)
+    id: int | None = None
 
 
 # --- Giá trị chỉ đọc dùng cho truy vấn/kết quả -------------------------------------------------
@@ -100,3 +117,36 @@ class ExamResultRow:
     score: float | None
     submitted_at: datetime | None
     auto_submitted: bool
+
+
+@dataclass(frozen=True)
+class RoomStudentRow:
+    """Một thí sinh trong phòng, kèm trạng thái bài làm (nếu đã thi)."""
+
+    user_id: int
+    username: str
+    full_name: str
+    has_attempt: bool = False
+    submitted: bool = False
+    score: float | None = None
+
+
+@dataclass(frozen=True)
+class ChoiceReview:
+    """Lựa chọn kèm đáp án đúng, chỉ trả về SAU khi bài đã nộp."""
+
+    id: int
+    text: str
+    is_correct: bool
+    chosen: bool
+
+
+@dataclass(frozen=True)
+class QuestionReview:
+    """Chi tiết một câu để thí sinh xem lại sau khi nộp bài."""
+
+    question_id: int
+    content: str
+    points: float
+    correct: bool
+    choices: tuple[ChoiceReview, ...]

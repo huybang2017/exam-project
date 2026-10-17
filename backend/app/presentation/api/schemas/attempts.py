@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from app.application.dto import AttemptResult, AttemptView
 from app.presentation.api.schemas.common import UtcDT
@@ -55,3 +55,32 @@ class ResultOut(BaseModel):
         a = r.attempt
         return cls(attempt_id=a.id, exam_id=a.exam_id, score=a.score, correct=r.correct, total=r.total,
                    auto_submitted=a.auto_submitted, submitted_at=a.submitted_at)
+
+
+class ChoiceReviewOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    text: str
+    is_correct: bool
+    chosen: bool
+
+
+class QuestionReviewOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    question_id: int
+    content: str
+    points: float
+    correct: bool
+    choices: list[ChoiceReviewOut]
+
+
+class ReviewOut(BaseModel):
+    """Xem lại bài sau khi nộp: có đáp án đúng và lựa chọn của thí sinh."""
+
+    attempt_id: int
+    exam_id: int
+    score: float
+    auto_submitted: bool
+    questions: list[QuestionReviewOut]

@@ -13,6 +13,19 @@ class UserCreate(RegisterIn):
     role: Role = "student"
 
 
+class UserUpdate(BaseModel):
+    """Sửa hồ sơ bởi Admin. `new_password` rỗng nghĩa là giữ mật khẩu cũ."""
+
+    full_name: str | None = Field(default=None, min_length=1, max_length=100)
+    role: Role | None = None
+    new_password: str | None = Field(default=None, min_length=6, max_length=100)
+
+
+class PasswordChange(BaseModel):
+    current_password: str = Field(min_length=1)
+    new_password: str = Field(min_length=6, max_length=100)
+
+
 class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int

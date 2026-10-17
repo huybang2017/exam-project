@@ -40,3 +40,22 @@ class SqlAlchemyUserRepository:
 
     async def count(self) -> int:
         return (await self.session.execute(select(func.count()).select_from(UserORM))).scalar_one()
+
+    async def save(self, user: User) -> None:
+        orm = await self.session.get(UserORM, user.id)
+        try:
+            orm.username, orm.full_name, orm.role = user.username, user.full_name, user.role
+            await self.session.flush()
+        except IntegrityError:
+            raise ConflictError("Tên đăng nhập đã tồn tại")
+
+    async def update_password(self, user: User) -> None:
+        orm = await self.session.get(UserORM, user.id)
+        orm.password_hash = user.password_hash
+        await self.session.flush()
+
+    async def delete(self, user_id: int) -> None:
+        orm = await self.session.get(UserORM, user_id)
+        if orm is not None:
+            await self.session.delete(orm)
+            await self.session.flush()

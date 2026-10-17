@@ -4,7 +4,7 @@ from sqlalchemy.orm import selectinload
 
 from app.domain.entities import Question
 from app.infrastructure.db.mappers import question_to_orm, to_question
-from app.infrastructure.db.orm_models import ExamQuestionORM, QuestionORM
+from app.infrastructure.db.orm_models import ChoiceORM, ExamQuestionORM, QuestionORM
 
 
 class SqlAlchemyQuestionRepository:
@@ -62,3 +62,20 @@ class SqlAlchemyQuestionRepository:
                 select(func.count()).select_from(QuestionORM).where(QuestionORM.id.in_(question_ids))
             )
         ).scalar_one()
+
+    async def update(self, question: Question) -> Question:
+        """Thay nội dung và toàn bộ đáp án. Id của đáp án cũ không giữ lại vì bài đã thi có thể đã tham chiếu."""
+        orm = await self._load(question.id)
+        if orm is None:
+            return await self.add(question)
+        orm.content = question.content
+        orm.choices.clear()  # cascade="all, delete-orphan" -> xoá các dòng cũ
+        orm.choices = [ChoiceORM(text=c.text, is_correct=c.is_correct) for c in question.choices]
+        await self.session.flush()
+        return to_question(orm)
+
+    async def count(self, owner_id: int | None) -> int:
+        stmt = select(func.count()).select_from(QuestionORM)
+        if owner_id is not None:
+            stmt = stmt.where(QuestionORM.owner_id == owner_id)
+        return (await self.session.execute(stmt)).scalar_one()
