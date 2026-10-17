@@ -6,6 +6,7 @@ import ExamList from "../features/exams/ExamList.jsx";
 import StudentExamActions from "../features/exams/StudentExamActions.jsx";
 import TeacherExamActions from "../features/exams/TeacherExamActions.jsx";
 import { examsApi } from "../features/exams/examsApi.js";
+import { proctoringApi } from "../features/proctoring/proctoringApi.js";
 import { useExams } from "../features/exams/useExams.js";
 import { Alert, AsyncBoundary, Button, ConfirmDialog, PageHeader, useToast } from "../shared/ui";
 import { useAction } from "../shared/hooks/useAction.js";
@@ -22,15 +23,17 @@ export default function ExamsPage() {
   const [deleting, setDeleting] = useState(null);
   const remove = useAction((id) => examsApi.remove(id));
 
-  const save = useAction(async (payload) => {
-    if (editing === "new") return examsApi.create(payload);
-    return examsApi.update(editing.id, payload);
+  const save = useAction(async (payload, proctoring) => {
+    const exam = editing === "new" ? await examsApi.create(payload) : await examsApi.update(editing.id, payload);
+    // Cấu hình giám sát lưu riêng theo đề; bật hoặc tắt đều lưu để giữ đúng lựa chọn của giáo viên.
+    await proctoringApi.saveSettings(exam.id, proctoring);
+    return exam;
   });
 
   const submitExam = useCallback(
-    async (payload) => {
+    async (payload, proctoring) => {
       try {
-        await save.execute(payload);
+        await save.execute(payload, proctoring);
         toast.success(editing === "new" ? "Đã tạo đề thi" : "Đã cập nhật đề thi");
         exams.reload();
         return true;
@@ -46,7 +49,9 @@ export default function ExamsPage() {
   const openEditor = useCallback(async (exam) => {
     setActionError(null);
     try {
-      setEditing(exam === "new" ? "new" : await examsApi.detail(exam.id));
+      if (exam === "new") return setEditing("new");
+      const [detail, proctoring] = await Promise.all([examsApi.detail(exam.id), proctoringApi.getSettings(exam.id)]);
+      setEditing({ ...detail, proctoring });
     } catch (err) {
       setActionError(err);
     }

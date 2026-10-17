@@ -15,6 +15,8 @@ import { cx } from "../../shared/lib/cx.js";
 import { useQuestionBank } from "../questions/useQuestionBank.js";
 import styles from "./ExamForm.module.css";
 
+const DEFAULT_PROCTORING = { enabled: false, require_camera: true, require_fullscreen: true, max_violations: 5 };
+
 function defaultWindow() {
   const start = new Date(Date.now() + 60_000); // bắt đầu sau 1 phút để không vô phòng thi
   const end = new Date(start.getTime() + 24 * 3600_000);
@@ -55,6 +57,7 @@ function ExamFormDialog({ exam, onSubmit, onClose }) {
   );
   // Nguồn sự thật duy nhất cho "câu nào, điểm bao nhiêu, thứ tự nào". Không giữ state song song nên không thể lệch nhau.
   const [picked, setPicked] = useState(() => pickedFromExam(exam));
+  const [proctor, setProctor] = useState(() => ({ ...DEFAULT_PROCTORING, ...(exam?.proctoring ?? {}) }));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -62,6 +65,7 @@ function ExamFormDialog({ exam, onSubmit, onClose }) {
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
   const isPicked = (id) => picked.some((p) => p.id === id);
+  const setProctorFlag = (key) => (e) => setProctor((p) => ({ ...p, [key]: e.target.checked }));
 
   const toggle = (question) =>
     setPicked((prev) =>
@@ -90,6 +94,9 @@ function ExamFormDialog({ exam, onSubmit, onClose }) {
     if (end <= start) return "Giờ kết thúc phải sau giờ mở";
     if (picked.length === 0) return "Phải chọn ít nhất 1 câu hỏi cho đề";
     if (picked.some((p) => !(Number(p.points) > 0))) return "Điểm mỗi câu phải lớn hơn 0";
+    const limit = Number(proctor.max_violations);
+    if (proctor.enabled && (!Number.isInteger(limit) || limit < 1 || limit > 50))
+      return "Số lần vi phạm tối đa phải là số nguyên từ 1 đến 50";
     return "";
   };
 
@@ -101,14 +108,17 @@ function ExamFormDialog({ exam, onSubmit, onClose }) {
       return;
     }
     setBusy(true);
-    const ok = await onSubmit({
-      title: form.title.trim(),
-      description: form.description.trim(),
-      duration_minutes: Number(form.duration_minutes),
-      start_time: toIsoUtc(form.start),
-      end_time: toIsoUtc(form.end),
-      items: picked.map((p) => ({ question_id: p.id, points: Number(p.points) })),
-    });
+    const ok = await onSubmit(
+      {
+        title: form.title.trim(),
+        description: form.description.trim(),
+        duration_minutes: Number(form.duration_minutes),
+        start_time: toIsoUtc(form.start),
+        end_time: toIsoUtc(form.end),
+        items: picked.map((p) => ({ question_id: p.id, points: Number(p.points) })),
+      },
+      { ...proctor, max_violations: Number(proctor.max_violations) }
+    );
     setBusy(false);
     if (ok) onClose();
   };
@@ -164,6 +174,34 @@ function ExamFormDialog({ exam, onSubmit, onClose }) {
           <DateTimeInput label="Giờ mở đề" value={form.start} onChange={set("start")} disabled={busy} />
           <DateTimeInput label="Giờ kết thúc" value={form.end} onChange={set("end")} disabled={busy} />
         </FieldRow>
+
+        <fieldset className={styles.picker} disabled={busy}>
+          <legend>Giám sát chống gian lận</legend>
+          <Checkbox
+            label="Bật giám sát khi làm bài"
+            hint="(phát hiện chuyển tab, thoát toàn màn hình, camera)"
+            checked={proctor.enabled}
+            onChange={setProctorFlag("enabled")}
+          />
+          {proctor.enabled && (
+            <>
+              <Checkbox label="Bắt buộc bật camera" checked={proctor.require_camera} onChange={setProctorFlag("require_camera")} />
+              <Checkbox
+                label="Bắt buộc làm bài ở chế độ toàn màn hình"
+                checked={proctor.require_fullscreen}
+                onChange={setProctorFlag("require_fullscreen")}
+              />
+              <NumberInput
+                label="Số lần vi phạm tối đa trước khi tự nộp bài"
+                min={1}
+                max={50}
+                value={proctor.max_violations}
+                onChange={(e) => setProctor((p) => ({ ...p, max_violations: e.target.value }))}
+                hint="Chỉ tính chuyển tab, thoát toàn màn hình, mất/nhiều khuôn mặt, mất camera. Sao chép/dán chỉ được ghi nhận."
+              />
+            </>
+          )}
+        </fieldset>
 
         <fieldset className={styles.picker} disabled={busy}>
           <legend>Câu hỏi trong đề ({picked.length})</legend>
