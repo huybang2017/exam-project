@@ -25,9 +25,9 @@ function errorMessage(detail) {
 
 /**
  * Mọi lời gọi API đi qua đây. Không biết gì về nghiệp vụ.
- * options: { method, json, form, blob, auth = true }
+ * options: { method, json, form (urlencoded), formData (multipart), blob, auth = true }
  */
-export async function request(path, { method = "GET", json, form, blob = false, auth = true } = {}) {
+export async function request(path, { method = "GET", json, form, formData, blob = false, auth = true } = {}) {
   const headers = {};
   const token = auth ? tokenStore.token : null;
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -36,6 +36,8 @@ export async function request(path, { method = "GET", json, form, blob = false, 
   if (json !== undefined) {
     headers["Content-Type"] = "application/json";
     body = JSON.stringify(json);
+  } else if (formData) {
+    body = formData; // multipart (vd. ảnh bằng chứng): để trình duyệt tự đặt Content-Type kèm boundary
   } else if (form) {
     body = new URLSearchParams(form); // OAuth2PasswordRequestForm cần form-urlencoded
   }
