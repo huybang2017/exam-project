@@ -42,3 +42,13 @@ class AttemptResult:
     attempt: Attempt
     correct: int
     total: int
+
+
+@dataclass(frozen=True)
+class ViolationOutcome:
+    """Kết quả sau khi server ghi nhận một vi phạm. max = 0 nghĩa là đề không bật giám sát."""
+
+    recorded: bool  # False: bị gộp với vi phạm liền trước hoặc đề không bật giám sát
+    count: int  # số vi phạm tính vào ngưỡng đến lúc này
+    max: int
+    auto_submitted: bool

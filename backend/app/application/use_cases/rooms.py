@@ -1,4 +1,5 @@
 """Use case phòng thi: giáo viên tạo/gán thí sinh/mở-đóng, thí sinh vào phòng bằng mã và bắt đầu thi."""
+from dataclasses import replace
 from datetime import datetime
 
 from app.domain import rules
@@ -173,5 +174,7 @@ class RoomResults:
         self.uow = uow
 
     async def execute(self, room_id: int, owner: User):
-        await load_owned_room(self.uow, room_id, owner)
-        return await self.uow.attempts.results_for_room(room_id)
+        room = await load_owned_room(self.uow, room_id, owner)
+        rows = await self.uow.attempts.results_for_room(room_id)
+        counts = await self.uow.proctor.counts_by_user_for_exam(room.exam_id)
+        return [replace(r, violation_count=counts.get(r.user_id, 0)) for r in rows]

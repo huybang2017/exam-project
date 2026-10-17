@@ -2,7 +2,18 @@
 import random
 from datetime import datetime, timedelta
 
-from app.domain.entities import ROLE_ADMIN, Attempt, Exam, ExamRoom, User
+from app.domain.entities import (
+    COUNTED_VIOLATIONS,
+    REPORTABLE_VIOLATIONS,
+    ROLE_ADMIN,
+    V_TAB_HIDDEN,
+    V_WINDOW_BLUR,
+    Attempt,
+    Exam,
+    ExamRoom,
+    User,
+    Violation,
+)
 from app.domain.errors import ConflictError, ForbiddenError, InvalidError, NotFoundError
 
 
@@ -106,3 +117,49 @@ def ensure_exam_window(start_time: datetime, end_time: datetime) -> None:
 
 def normalize_room_code(code: str) -> str:
     return code.strip().upper()
+
+
+# --- Giám sát thi ------------------------------------------------------------------------------
+VIOLATION_MERGE_SECONDS = 2  # chuyển tab thường kéo theo cả blur: gộp lại để không đếm đôi
+MAX_EVIDENCE_PER_ATTEMPT = 12
+MAX_EVIDENCE_BYTES = 200_000
+MIN_VIOLATIONS_LIMIT, MAX_VIOLATIONS_LIMIT = 1, 50
+_FOCUS_LOSS = {V_TAB_HIDDEN, V_WINDOW_BLUR}
+
+
+def ensure_reportable_violation(vtype: str) -> None:
+    if vtype not in REPORTABLE_VIOLATIONS:
+        raise InvalidError(f"Loại vi phạm không hợp lệ: {vtype}")
+
+
+def counts_toward_limit(vtype: str) -> bool:
+    return vtype in COUNTED_VIOLATIONS
+
+
+def is_duplicate_violation(last: Violation | None, vtype: str, now: datetime) -> bool:
+    """Cùng loại (hoặc cùng là mất focus) xảy ra liền nhau trong vài giây thì chỉ tính một lần."""
+    if last is None or (now - last.occurred_at).total_seconds() > VIOLATION_MERGE_SECONDS:
+        return False
+    return last.type == vtype or (last.type in _FOCUS_LOSS and vtype in _FOCUS_LOSS)
+
+
+def limit_reached(counted: int, max_violations: int) -> bool:
+    return counted >= max_violations
+
+
+def ensure_valid_violation_limit(max_violations: int) -> None:
+    if not MIN_VIOLATIONS_LIMIT <= max_violations <= MAX_VIOLATIONS_LIMIT:
+        raise InvalidError(f"Số lần vi phạm tối đa phải từ {MIN_VIOLATIONS_LIMIT} đến {MAX_VIOLATIONS_LIMIT}")
+
+
+def looks_like_jpeg(data: bytes) -> bool:
+    return data.startswith(bytes([0xFF, 0xD8, 0xFF]))  # chữ ký đầu file JPEG
+
+
+def can_store_evidence(data: bytes, already_stored: int) -> bool:
+    """Ảnh bằng chứng phải là JPEG nhỏ và mỗi bài chỉ lưu tối đa vài ảnh (chống lạm dụng dung lượng)."""
+    return (
+        looks_like_jpeg(data)
+        and len(data) <= MAX_EVIDENCE_BYTES
+        and already_stored < MAX_EVIDENCE_PER_ATTEMPT
+    )

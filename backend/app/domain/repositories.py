@@ -8,11 +8,14 @@ from app.domain.entities import (
     ExamResultRow,
     ExamRoom,
     GradeInputs,
+    ProctorSettings,
     PublicQuestion,
     Question,
     QuestionReview,
     RoomStudentRow,
     User,
+    Violation,
+    ViolationSummary,
 )
 
 
@@ -105,12 +108,34 @@ class AttemptRepository(Protocol):
         ...
 
 
+class ProctorRepository(Protocol):
+    async def get_settings(self, exam_id: int) -> ProctorSettings | None: ...
+    async def save_settings(self, settings: ProctorSettings) -> None: ...
+    async def add_violation(self, violation: Violation) -> Violation: ...
+    async def last_violation(self, attempt_id: int) -> Violation | None: ...
+    async def count_counted(self, attempt_id: int) -> int:
+        """Số vi phạm tính vào ngưỡng của một bài làm."""
+        ...
+    async def count_evidence(self, attempt_id: int) -> int: ...
+    async def get_violation(self, violation_id: int) -> Violation | None: ...
+    async def list_for_attempt(self, attempt_id: int) -> list[Violation]:
+        """Theo thời gian tăng dần."""
+        ...
+    async def summary_for_exam(self, exam_id: int) -> list[ViolationSummary]: ...
+    async def counts_by_user_for_exam(self, exam_id: int) -> dict[int, int]:
+        """user_id -> số vi phạm tính vào ngưỡng."""
+        ...
+    async def evidence_older_than(self, before: datetime) -> list[Violation]: ...
+    async def clear_evidence(self, violation_id: int) -> None: ...
+
+
 class UnitOfWork(Protocol):
     users: UserRepository
     questions: QuestionRepository
     exams: ExamRepository
     rooms: RoomRepository
     attempts: AttemptRepository
+    proctor: ProctorRepository
 
     async def __aenter__(self) -> Self: ...
     async def __aexit__(self, *exc) -> None: ...

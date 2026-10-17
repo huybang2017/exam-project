@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import datetime
 
 from app.application.dto import NewExamItem
@@ -142,4 +143,6 @@ class ExamResults:
 
     async def execute(self, exam_id: int, user: User) -> list[ExamResultRow]:
         await load_owned_exam(self.uow, exam_id, user)
-        return await self.uow.attempts.results_for_exam(exam_id)
+        rows = await self.uow.attempts.results_for_exam(exam_id)
+        counts = await self.uow.proctor.counts_by_user_for_exam(exam_id)
+        return [replace(r, violation_count=counts.get(r.user_id, 0)) for r in rows]

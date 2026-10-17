@@ -117,6 +117,7 @@ class ExamResultRow:
     score: float | None
     submitted_at: datetime | None
     auto_submitted: bool
+    violation_count: int = 0  # số lần vi phạm TÍNH VÀO NGƯỠNG (xem ProctorSettings)
 
 
 @dataclass(frozen=True)
@@ -150,3 +151,58 @@ class QuestionReview:
     points: float
     correct: bool
     choices: tuple[ChoiceReview, ...]
+
+
+# --- Giám sát thi (chống gian lận) -------------------------------------------------------------
+V_TAB_HIDDEN = "tab_hidden"  # chuyển tab, thu nhỏ trình duyệt
+V_WINDOW_BLUR = "window_blur"  # cửa sổ mất focus (Alt-Tab sang ứng dụng khác)
+V_FULLSCREEN_EXIT = "fullscreen_exit"
+V_NO_FACE = "no_face"
+V_MULTIPLE_FACES = "multiple_faces"
+V_CAMERA_LOST = "camera_lost"
+V_FACE_AWAY = "face_away"  # chỉ ghi log, độ tin cậy thấp
+V_COPY_PASTE = "copy_paste"  # chỉ ghi log
+V_CONTEXT_MENU = "context_menu"  # chỉ ghi log
+V_PRINT_SHORTCUT = "print_shortcut"  # chỉ ghi log
+V_LIMIT_REACHED = "limit_reached"  # do SERVER ghi khi vượt ngưỡng và tự nộp bài; client không được gửi
+
+# Loại vi phạm tính vào ngưỡng tự nộp bài; các loại còn lại chỉ để giáo viên xem lại.
+COUNTED_VIOLATIONS = frozenset(
+    {V_TAB_HIDDEN, V_WINDOW_BLUR, V_FULLSCREEN_EXIT, V_NO_FACE, V_MULTIPLE_FACES, V_CAMERA_LOST}
+)
+# Các loại client được phép báo cáo
+REPORTABLE_VIOLATIONS = COUNTED_VIOLATIONS | frozenset({V_FACE_AWAY, V_COPY_PASTE, V_CONTEXT_MENU, V_PRINT_SHORTCUT})
+
+
+@dataclass
+class ProctorSettings:
+    """Cấu hình giám sát của một đề. Mặc định tắt để không ảnh hưởng đề cũ."""
+
+    exam_id: int
+    enabled: bool = False
+    require_camera: bool = True
+    require_fullscreen: bool = True
+    max_violations: int = 5  # đủ số lần này thì server tự nộp bài
+
+
+@dataclass
+class Violation:
+    attempt_id: int
+    type: str
+    occurred_at: datetime
+    detail: str = ""
+    counted: bool = False
+    evidence_key: str | None = None  # khoá ảnh bằng chứng trong EvidenceStorage (nếu có)
+    id: int | None = None
+
+
+@dataclass(frozen=True)
+class ViolationSummary:
+    """Tổng hợp vi phạm của một thí sinh trong một đề, dùng cho bảng của giáo viên."""
+
+    user_id: int
+    username: str
+    full_name: str
+    attempt_id: int
+    total: int
+    counted: int
