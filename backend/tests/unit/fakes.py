@@ -2,17 +2,22 @@
 import copy
 from datetime import datetime, timedelta
 
+from app.domain import rules
 from app.domain.entities import (
     ROLE_ADMIN,
     ROLE_STUDENT,
     ROLE_TEACHER,
     Attempt,
+    ChoiceReview,
     Exam,
     ExamResultRow,
+    ExamRoom,
     GradeInputs,
     PublicChoice,
     PublicQuestion,
     Question,
+    QuestionReview,
+    RoomStudentRow,
     User,
 )
 from app.domain.errors import ConflictError, DuplicateAttemptError, UnauthorizedError
@@ -73,6 +78,7 @@ class _Store:
         self.users: dict[int, User] = {}
         self.questions: dict[int, Question] = {}
         self.exams: dict[int, Exam] = {}
+        self.rooms: dict[int, ExamRoom] = {}
         self.attempts: dict[int, Attempt] = {}
         self.answers: dict[int, dict[int, int]] = {}
         self.next_id = 1
@@ -107,6 +113,17 @@ class FakeUsers:
     async def count(self):
         return len(self.s.users)
 
+    async def save(self, user):
+        if any(u.username == user.username and u.id != user.id for u in self.s.users.values()):
+            raise ConflictError("Tên đăng nhập đã tồn tại")
+        self.s.users[user.id] = copy.deepcopy(user)
+
+    async def update_password(self, user):
+        self.s.users[user.id].password_hash = user.password_hash
+
+    async def delete(self, user_id):
+        self.s.users.pop(user_id, None)
+
 
 class FakeQuestions:
     def __init__(self, s: _Store) -> None:
@@ -135,6 +152,16 @@ class FakeQuestions:
 
     async def count_existing(self, question_ids):
         return sum(1 for q in question_ids if q in self.s.questions)
+
+    async def update(self, question):
+        question = copy.deepcopy(question)
+        for c in question.choices:
+            c.id = self.s.new_id()
+        self.s.questions[question.id] = question
+        return copy.deepcopy(question)
+
+    async def count(self, owner_id):
+        return sum(1 for q in self.s.questions.values() if owner_id is None or q.owner_id == owner_id)
 
 
 class FakeExams:
@@ -182,6 +209,68 @@ class FakeExams:
                 if c.id in choice_ids:
                     pairs.add((c.id, item.question_id))
         return pairs
+
+    async def replace_items(self, exam):
+        self.s.exams[exam.id] = copy.deepcopy(exam)
+
+    async def count_attempts(self, exam_id):
+        return sum(1 for a in self.s.attempts.values() if a.exam_id == exam_id)
+
+    async def delete(self, exam_id):
+        self.s.exams.pop(exam_id, None)
+
+
+class FakeRooms:
+    def __init__(self, s: _Store) -> None:
+        self.s = s
+
+    async def add(self, room):
+        if any(r.code == room.code for r in self.s.rooms.values()):
+            raise ConflictError("Mã phòng thi đã tồn tại")
+        room = copy.deepcopy(room)
+        room.id = self.s.new_id()
+        self.s.rooms[room.id] = room
+        return copy.deepcopy(room)
+
+    async def get(self, room_id):
+        return copy.deepcopy(self.s.rooms.get(room_id))
+
+    async def get_by_code(self, code):
+        return next((copy.deepcopy(r) for r in self.s.rooms.values() if r.code == code), None)
+
+    async def list_for(self, user):
+        rooms = list(self.s.rooms.values())
+        if user.role == ROLE_STUDENT:
+            rooms = [r for r in rooms if user.id in r.member_ids]
+        elif user.role == ROLE_TEACHER:
+            rooms = [r for r in rooms if r.owner_id == user.id]
+        return copy.deepcopy(rooms)
+
+    async def save(self, room):
+        self.s.rooms[room.id] = copy.deepcopy(room)
+
+    async def set_members(self, room_id, user_ids):
+        self.s.rooms[room_id].member_ids = list(user_ids)
+
+    async def students(self, room_id):
+        rows = []
+        for uid in self.s.rooms[room_id].member_ids:
+            u = self.s.users.get(uid)
+            if u is None:
+                continue
+            a = next((x for x in self.s.attempts.values() if x.room_id == room_id and x.user_id == uid), None)
+            rows.append(RoomStudentRow(u.id, u.username, u.full_name,
+                                       a is not None, bool(a and a.is_submitted), a.score if a else None))
+        return rows
+
+    async def has_rooms_for_exam(self, exam_id):
+        return any(r.exam_id == exam_id for r in self.s.rooms.values())
+
+    async def count_memberships(self, user_id):
+        return sum(1 for r in self.s.rooms.values() if user_id in r.member_ids)
+
+    async def delete(self, room_id):
+        self.s.rooms.pop(room_id, None)
 
 
 class FakeAttempts:
@@ -244,13 +333,36 @@ class FakeAttempts:
                 rows.append(ExamResultRow(u.id, u.username, u.full_name, a.score, a.submitted_at, a.auto_submitted))
         return rows
 
+    async def results_for_room(self, room_id):
+        rows = []
+        for a in self.s.attempts.values():
+            if a.room_id == room_id:
+                u = self.s.users[a.user_id]
+                rows.append(ExamResultRow(u.id, u.username, u.full_name, a.score, a.submitted_at, a.auto_submitted))
+        return rows
+
+    async def reviews(self, attempt):
+        exam = self.s.exams[attempt.exam_id]
+        points = {i.question_id: i.points for i in exam.items}
+        chosen = self.s.answers.get(attempt.id, {})
+        order = list(points)
+        if attempt.room_id is not None:
+            order = rules.shuffled_order(order, rules.shuffle_seed(attempt.room_id, attempt.user_id))
+        out = []
+        for qid in order:
+            q = self.s.questions[qid]
+            choices = tuple(ChoiceReview(c.id, c.text, c.is_correct, c.id == chosen.get(qid)) for c in q.choices)
+            correct = any(c.is_correct and c.chosen for c in choices)
+            out.append(QuestionReview(qid, q.content, points[qid], correct, choices))
+        return tuple(out)
+
 
 class FakeUnitOfWork:
     def __init__(self) -> None:
         s = _Store()
         self.store = s
         self.users, self.questions = FakeUsers(s), FakeQuestions(s)
-        self.exams, self.attempts = FakeExams(s), FakeAttempts(s)
+        self.exams, self.rooms, self.attempts = FakeExams(s), FakeRooms(s), FakeAttempts(s)
         self.commits = 0
 
     async def __aenter__(self):

@@ -14,7 +14,7 @@ from app.application.use_cases.attempts import (
     SubmitAttempt,
 )
 from app.application.use_cases.auth import Authenticate, Login, RegisterStudent
-from app.application.use_cases.exams import CreateExam, GetExamDetail, PublishExam
+from app.application.use_cases.exams import CreateExam, GetExamDetail, PublishExam, UpdateExam
 from app.application.use_cases.questions import CreateQuestion, DeleteQuestion
 from app.domain.entities import ROLE_ADMIN, ROLE_STUDENT, ROLE_TEACHER, PublicQuestion, User
 from app.domain.errors import (
@@ -246,3 +246,34 @@ def test_auto_submit_expired_attempts():
     assert done.attempt.auto_submitted is True and done.attempt.submitted_at == deadline
     assert done.attempt.score == 2.5  # 1/4 câu đúng
     assert run(AutoSubmitExpiredAttempts(w.uow, w.clock).execute()) == 0  # không thu lại lần hai
+
+
+# ---------------------------------------------------------------- sửa đề
+def _update(w: World, items: list[NewExamItem], title: str = "Đề đã sửa"):
+    now = w.clock.now()
+    return run(UpdateExam(w.uow, w.cache).execute(
+        w.exam_id, w.teacher, title, "", 30, now - timedelta(hours=1), now + timedelta(days=1), items))
+
+
+def test_update_exam_can_change_questions_and_points_before_any_attempt():
+    w = World()
+    w.cache.set(w.exam_id, (), 60)
+    exam = _update(w, [NewExamItem(w.questions[0].id, 2.0), NewExamItem(w.questions[1].id, 3.0)])
+    assert [(i.question_id, i.points) for i in exam.items] == [(w.questions[0].id, 2.0), (w.questions[1].id, 3.0)]
+    assert w.cache.get(w.exam_id) is None  # đề đổi nên phải bỏ cache câu hỏi cũ
+
+
+def test_update_exam_after_attempts_cannot_swap_questions_or_change_points():
+    w = World()
+    w.start()  # đã có một bài làm
+    extra = run(CreateQuestion(w.uow).execute(w.teacher.id, "Câu mới?", [NewChoice("A", True), NewChoice("B")]))
+    same_items = [NewExamItem(q.id) for q in w.questions]
+
+    swapped = [NewExamItem(extra.id)] + same_items[1:]  # cùng số lượng nhưng khác câu
+    with pytest.raises(ConflictError, match="đã có bài làm"):
+        _update(w, swapped)
+    with pytest.raises(ConflictError, match="điểm"):
+        _update(w, [NewExamItem(same_items[0].question_id, 5.0)] + same_items[1:])  # đổi điểm
+
+    exam = _update(w, list(reversed(same_items)), title="Chỉ đổi tiêu đề và thứ tự")  # vẫn được phép
+    assert exam.title == "Chỉ đổi tiêu đề và thứ tự"
