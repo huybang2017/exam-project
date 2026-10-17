@@ -1,0 +1,2 @@
+.video { width: 100%; max-width: 320px; aspect-ratio: 4 / 3; background: #0f172a; border-radius: var(--radius-sm); transform: scaleX(-1); object-fit: cover; }
+.floating { position: fixed; right: var(--space-4); bottom: var(--space-4); width: 160px; z-index: 20; box-shadow: var(--shadow-md); border: 2px solid var(--surface); }

@@ -1,0 +1,2 @@
+.overlay { position: fixed; inset: 0; background: var(--surface); z-index: 50; display: flex; align-items: center; justify-content: center; }
+.box { max-width: 420px; padding: var(--space-6); text-align: center; display: flex; flex-direction: column; gap: var(--space-3); align-items: center; }
