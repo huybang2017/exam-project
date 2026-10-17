@@ -20,7 +20,8 @@ from app.domain.entities import (
     RoomStudentRow,
     User,
 )
-from app.domain.errors import ConflictError, DuplicateAttemptError, UnauthorizedError
+from app.domain.entities import ProctorSettings, Violation, ViolationSummary
+from app.domain.errors import ConflictError, DuplicateAttemptError, NotFoundError, UnauthorizedError
 from app.domain.ports import TokenPayload
 
 
@@ -81,6 +82,8 @@ class _Store:
         self.rooms: dict[int, ExamRoom] = {}
         self.attempts: dict[int, Attempt] = {}
         self.answers: dict[int, dict[int, int]] = {}
+        self.proctor_settings: dict[int, ProctorSettings] = {}
+        self.violations: list[Violation] = []
         self.next_id = 1
 
     def new_id(self) -> int:
@@ -357,12 +360,91 @@ class FakeAttempts:
         return tuple(out)
 
 
+class FakeProctor:
+    def __init__(self, s: _Store) -> None:
+        self.s = s
+
+    async def get_settings(self, exam_id):
+        return copy.deepcopy(self.s.proctor_settings.get(exam_id))
+
+    async def save_settings(self, settings):
+        self.s.proctor_settings[settings.exam_id] = copy.deepcopy(settings)
+
+    async def add_violation(self, violation):
+        violation = copy.deepcopy(violation)
+        violation.id = self.s.new_id()
+        self.s.violations.append(violation)
+        return copy.deepcopy(violation)
+
+    def _of(self, attempt_id):
+        return [v for v in self.s.violations if v.attempt_id == attempt_id]
+
+    async def last_violation(self, attempt_id):
+        items = sorted(self._of(attempt_id), key=lambda v: (v.occurred_at, v.id))
+        return copy.deepcopy(items[-1]) if items else None
+
+    async def count_counted(self, attempt_id):
+        return sum(1 for v in self._of(attempt_id) if v.counted)
+
+    async def count_evidence(self, attempt_id):
+        return sum(1 for v in self._of(attempt_id) if v.evidence_key)
+
+    async def get_violation(self, violation_id):
+        return next((copy.deepcopy(v) for v in self.s.violations if v.id == violation_id), None)
+
+    async def list_for_attempt(self, attempt_id):
+        return copy.deepcopy(sorted(self._of(attempt_id), key=lambda v: (v.occurred_at, v.id)))
+
+    async def summary_for_exam(self, exam_id):
+        rows = []
+        for a in self.s.attempts.values():
+            if a.exam_id == exam_id:
+                u = self.s.users[a.user_id]
+                vs = self._of(a.id)
+                rows.append(ViolationSummary(u.id, u.username, u.full_name, a.id, len(vs), sum(1 for v in vs if v.counted)))
+        return rows
+
+    async def counts_by_user_for_exam(self, exam_id):
+        out = {}
+        for a in self.s.attempts.values():
+            if a.exam_id == exam_id:
+                out[a.user_id] = sum(1 for v in self._of(a.id) if v.counted)
+        return out
+
+    async def evidence_older_than(self, before):
+        return copy.deepcopy([v for v in self.s.violations if v.evidence_key and v.occurred_at < before])
+
+    async def clear_evidence(self, violation_id):
+        for v in self.s.violations:
+            if v.id == violation_id:
+                v.evidence_key = None
+
+
+class FakeEvidenceStorage:
+    def __init__(self) -> None:
+        self.files: dict[str, bytes] = {}
+
+    async def save(self, data):
+        key = f"{len(self.files) + 1:032x}.jpg"
+        self.files[key] = data
+        return key
+
+    async def read(self, key):
+        if key not in self.files:
+            raise NotFoundError("Không có ảnh bằng chứng")
+        return self.files[key]
+
+    async def delete(self, key):
+        self.files.pop(key, None)
+
+
 class FakeUnitOfWork:
     def __init__(self) -> None:
         s = _Store()
         self.store = s
         self.users, self.questions = FakeUsers(s), FakeQuestions(s)
         self.exams, self.rooms, self.attempts = FakeExams(s), FakeRooms(s), FakeAttempts(s)
+        self.proctor = FakeProctor(s)
         self.commits = 0
 
     async def __aenter__(self):

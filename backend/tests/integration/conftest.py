@@ -1,5 +1,6 @@
 import asyncio
 import os
+import tempfile
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -27,6 +28,7 @@ os.environ["DATABASE_URL"] = f"postgresql+asyncpg://exam:exam@{PG_HOST}/{TEST_DB
 os.environ["RATE_LIMIT_ENABLED"] = "false"
 os.environ["EXPIRY_SCAN_SECONDS"] = "3600"  # tắt vòng quét nền; test gọi trực tiếp khi cần
 os.environ["SECRET_KEY"] = "test-secret"
+os.environ["EVIDENCE_DIR"] = tempfile.mkdtemp(prefix="exam-evidence-")  # ảnh bằng chứng của test, không đụng thư mục thật
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
