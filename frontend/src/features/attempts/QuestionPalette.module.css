@@ -1,0 +1,11 @@
+.palette { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-3); }
+.title { margin-bottom: var(--space-3); font-size: 0.9rem; color: var(--muted); }
+.grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: var(--space-1); }
+
+.cell { width: 100%; aspect-ratio: 1; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); font: inherit; font-size: 0.85rem; cursor: pointer; }
+.cell:hover { border-color: var(--primary); }
+.done { background: var(--success-bg); border-color: var(--success-bg); }
+.current { background: var(--primary); border-color: var(--primary); color: var(--primary-contrast); font-weight: 700; }
+
+.legend { display: flex; align-items: center; gap: var(--space-1); margin-top: var(--space-3); font-size: 0.78rem; color: var(--muted); }
+.swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--border); margin-left: var(--space-2); }
