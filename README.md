@@ -148,6 +148,33 @@ docker compose exec db psql -U exam -d exam -c "SELECT state, count(*) FROM pg_s
 | `DB_POOL_SIZE`, `DB_MAX_OVERFLOW` | `20`, `20` | Kích thước pool PostgreSQL |
 | `EXPIRY_SCAN_SECONDS` | `5` | Chu kỳ quét bài quá hạn |
 | `SUBMIT_GRACE_SECONDS` | `5` | Cửa sổ ân hạn cho phép lưu đáp án sau hạn |
+| `EVIDENCE_DIR` | `evidence` | Thư mục lưu ảnh bằng chứng giám sát (đã nằm trong `.gitignore`) |
+| `EVIDENCE_RETENTION_DAYS` | `30` | Ảnh bằng chứng quá số ngày này sẽ tự xoá |
+
+## 8b. Giám sát chống gian lận
+
+Giáo viên bật giám sát trong form tạo/sửa đề (mục "Giám sát chống gian lận"): bắt buộc camera, bắt buộc toàn màn hình
+và số lần vi phạm tối đa trước khi **server tự nộp bài**. Thí sinh phải qua màn hình kiểm tra (đồng ý quy định, bật
+camera, vào toàn màn hình) trước khi đồng hồ bắt đầu chạy.
+
+| Vi phạm | Tính vào ngưỡng | Ghi chú |
+| --- | --- | --- |
+| Chuyển tab, cửa sổ mất focus, thoát toàn màn hình | Có | Chuyển tab kéo theo mất focus được gộp, chỉ tính một lần trong 2 giây |
+| Không thấy khuôn mặt, nhiều khuôn mặt, mất camera | Có | Nhận diện chạy trong trình duyệt (MediaPipe), có ảnh chụp nhỏ làm bằng chứng |
+| Quay mặt đi, sao chép/dán, chuột phải, phím in trang | Không | Chỉ ghi log để giáo viên xem lại |
+
+Giáo viên xem số vi phạm ở cột "Vi phạm" của bảng điểm, bấm vào để xem dòng thời gian và ảnh bằng chứng.
+
+Lưu ý quan trọng:
+- Trang web **không thể chặn** thí sinh mở ứng dụng khác, chỉ **phát hiện** khi cửa sổ mất focus; cũng không phát hiện
+  được điện thoại hay màn hình phụ. Kiểm tra ở client có thể bị né bằng DevTools nên server là nơi đếm và quyết định.
+  Hệ thống hỗ trợ giáo viên, không thay thế việc giám sát và đánh giá của con người.
+- Camera (`getUserMedia`) chỉ hoạt động trên **HTTPS** hoặc `localhost`.
+- Mô hình nhận diện khuôn mặt và runtime WASM mặc định tải từ CDN (cần Internet). Muốn tự host, đặt
+  `VITE_MEDIAPIPE_WASM_URL` và `VITE_MEDIAPIPE_MODEL_URL` trong `frontend/.env.local`. Không tải được mô hình thì thí
+  sinh vẫn thi được (chỉ mất phần nhận diện khuôn mặt).
+- Quyền riêng tư: không quay video, không ghi âm, không lưu đặc điểm khuôn mặt; chỉ ảnh chụp lúc vi phạm được gửi lên,
+  giáo viên của đề (hoặc admin) mới xem được và tự xoá sau `EVIDENCE_RETENTION_DAYS`.
 
 ## 9. Lỗi thường gặp
 
