@@ -26,6 +26,14 @@ from app.application.use_cases.exams import (
     PublishExam,
     UpdateExam,
 )
+from app.application.use_cases.proctoring import (
+    GetEvidence,
+    GetProctorSettings,
+    ListAttemptViolations,
+    RecordViolation,
+    SaveProctorSettings,
+    ViolationSummaryForExam,
+)
 from app.application.use_cases.questions import CreateQuestion, DeleteQuestion, GetQuestion, SearchQuestions, UpdateQuestion
 from app.application.use_cases.rooms import (
     CreateRoom,
@@ -50,6 +58,7 @@ from app.infrastructure.db.unit_of_work import SqlAlchemyUnitOfWork
 from app.infrastructure.rate_limit import LoginRateLimiter
 from app.infrastructure.security.jwt_service import JwtTokenService
 from app.infrastructure.security.scrypt_hasher import ScryptHasher
+from app.infrastructure.storage.local_evidence_storage import LocalEvidenceStorage
 
 # ---- Dịch vụ dùng chung (mỗi tiến trình một bản) -----------------------------------------------------
 hasher = ScryptHasher()
@@ -58,6 +67,7 @@ clock = SystemClock()
 exam_cache = TTLCache()
 login_rate_limiter = LoginRateLimiter(settings)
 attempt_policy = AttemptPolicy(settings.cache_enabled, settings.cache_ttl_seconds, settings.submit_grace_seconds)
+evidence_storage = LocalEvidenceStorage(settings.evidence_dir)
 
 
 def uow_factory() -> SqlAlchemyUnitOfWork:
@@ -285,3 +295,36 @@ SaveAnswersDep = Annotated[SaveAnswers, Depends(_save_answers)]
 SubmitAttemptDep = Annotated[SubmitAttempt, Depends(_submit_attempt)]
 GetAttemptResultDep = Annotated[GetAttemptResult, Depends(_get_attempt_result)]
 ReviewAttemptDep = Annotated[ReviewAttempt, Depends(_review_attempt)]
+
+
+# ---- Giám sát thi (chống gian lận) -------------------------------------------------------------------
+def _get_proctor_settings(uow: UowDep) -> GetProctorSettings:
+    return GetProctorSettings(uow)
+
+
+def _save_proctor_settings(uow: UowDep) -> SaveProctorSettings:
+    return SaveProctorSettings(uow)
+
+
+def _record_violation(uow: UowDep) -> RecordViolation:
+    return RecordViolation(uow, clock, evidence_storage)
+
+
+def _list_attempt_violations(uow: UowDep) -> ListAttemptViolations:
+    return ListAttemptViolations(uow)
+
+
+def _violation_summary(uow: UowDep) -> ViolationSummaryForExam:
+    return ViolationSummaryForExam(uow)
+
+
+def _get_evidence(uow: UowDep) -> GetEvidence:
+    return GetEvidence(uow, evidence_storage)
+
+
+GetProctorSettingsDep = Annotated[GetProctorSettings, Depends(_get_proctor_settings)]
+SaveProctorSettingsDep = Annotated[SaveProctorSettings, Depends(_save_proctor_settings)]
+RecordViolationDep = Annotated[RecordViolation, Depends(_record_violation)]
+ListAttemptViolationsDep = Annotated[ListAttemptViolations, Depends(_list_attempt_violations)]
+ViolationSummaryDep = Annotated[ViolationSummaryForExam, Depends(_violation_summary)]
+GetEvidenceDep = Annotated[GetEvidence, Depends(_get_evidence)]

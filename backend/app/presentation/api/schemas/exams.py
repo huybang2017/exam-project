@@ -63,8 +63,10 @@ class ExamResultRow(BaseModel):
     score: float | None
     submitted_at: UtcDT | None
     auto_submitted: bool
+    violation_count: int = 0  # số vi phạm tính vào ngưỡng tự nộp (đề có bật giám sát)
 
     @classmethod
     def from_entity(cls, r: ExamResultRowEntity) -> "ExamResultRow":
         return cls(user_id=r.user_id, username=r.username, full_name=r.full_name, score=r.score,
-                   submitted_at=r.submitted_at, auto_submitted=r.auto_submitted)
+                   submitted_at=r.submitted_at, auto_submitted=r.auto_submitted,
+                   violation_count=r.violation_count)

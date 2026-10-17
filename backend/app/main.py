@@ -8,11 +8,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.application.use_cases.attempts import AutoSubmitExpiredAttempts
+from app.application.use_cases.proctoring import PurgeExpiredEvidence
 from app.infrastructure.config import settings
 from app.infrastructure.db.engine import init_db
-from app.presentation.api.dependencies import clock, uow_factory
+from app.presentation.api.dependencies import clock, evidence_storage, uow_factory
 from app.presentation.api.error_handlers import register_error_handlers
-from app.presentation.api.routers import attempts, auth, demo, exams, questions, rooms, users
+from app.presentation.api.routers import attempts, auth, demo, exams, proctoring, questions, rooms, users
 from app.presentation.api.ws import exam_clock
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -32,12 +33,28 @@ async def _expiry_loop() -> None:
         await asyncio.sleep(settings.expiry_scan_seconds)
 
 
+async def _evidence_purge_loop() -> None:
+    """Tác vụ nền: định kỳ xoá ảnh bằng chứng giám sát quá thời hạn lưu trữ."""
+    while True:
+        try:
+            async with uow_factory() as uow:
+                count = await PurgeExpiredEvidence(
+                    uow, clock, evidence_storage, settings.evidence_retention_days
+                ).execute()
+            if count:
+                log.info("Đã xoá %d ảnh bằng chứng quá hạn", count)
+        except Exception:
+            log.exception("Lỗi khi xoá ảnh bằng chứng quá hạn")
+        await asyncio.sleep(settings.evidence_purge_interval_seconds)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await init_db()
-    task = asyncio.create_task(_expiry_loop())
+    tasks = [asyncio.create_task(_expiry_loop()), asyncio.create_task(_evidence_purge_loop())]
     yield
-    task.cancel()
+    for task in tasks:
+        task.cancel()
 
 
 def create_app() -> FastAPI:
@@ -71,7 +88,7 @@ def create_app() -> FastAPI:
         return JSONResponse({"detail": "Lỗi máy chủ nội bộ"}, status_code=500)
 
     for router in (auth.router, users.router, questions.router, exams.router, rooms.router,
-               attempts.router, exam_clock.router, demo.router):
+               attempts.router, proctoring.router, exam_clock.router, demo.router):
         app.include_router(router)
 
     @app.get("/health", tags=["System"])
