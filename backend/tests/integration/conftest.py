@@ -36,7 +36,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from app.domain.entities import ROLE_TEACHER, User  # noqa: E402
 from app.infrastructure.db.engine import SessionLocal  # noqa: E402
 from app.infrastructure.db.unit_of_work import SqlAlchemyUnitOfWork  # noqa: E402
-from app.infrastructure.security.scrypt_hasher import ScryptHasher  # noqa: E402
+from app.infrastructure.security.bcrypt_hasher import BcryptHasher  # noqa: E402
 from app.main import app  # noqa: E402
 
 
@@ -68,7 +68,7 @@ def client():
 def teacher(client):
     async def create():
         async with SqlAlchemyUnitOfWork(SessionLocal) as uow:
-            password_hash = await ScryptHasher().hash("Teacher@123")
+            password_hash = await BcryptHasher().hash("Teacher@123")
             await uow.users.add(User("teacher_t", "GV Test", ROLE_TEACHER, password_hash))
             await uow.commit()
 

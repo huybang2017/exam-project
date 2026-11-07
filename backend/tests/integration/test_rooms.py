@@ -85,10 +85,10 @@ def test_T23_other_teacher_cannot_touch_room(client, teacher, room):
         from app.domain.entities import ROLE_TEACHER, User
         from app.infrastructure.db.engine import SessionLocal
         from app.infrastructure.db.unit_of_work import SqlAlchemyUnitOfWork
-        from app.infrastructure.security.scrypt_hasher import ScryptHasher
+        from app.infrastructure.security.bcrypt_hasher import BcryptHasher
         username = f"gv_{uuid.uuid4().hex[:8]}"
         async with SqlAlchemyUnitOfWork(SessionLocal) as uow:
-            h = await ScryptHasher().hash("Teacher@123")
+            h = await BcryptHasher().hash("Teacher@123")
             await uow.users.add(User(username, "GV Khác", ROLE_TEACHER, h))
             await uow.commit()
         return username

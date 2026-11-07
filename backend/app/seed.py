@@ -11,7 +11,7 @@ from app.domain.entities import ROLE_ADMIN, ROLE_STUDENT, ROLE_TEACHER, Choice, 
 from app.infrastructure.clock import SystemClock
 from app.infrastructure.db.engine import SessionLocal, init_db
 from app.infrastructure.db.unit_of_work import SqlAlchemyUnitOfWork
-from app.infrastructure.security.scrypt_hasher import ScryptHasher
+from app.infrastructure.security.bcrypt_hasher import BcryptHasher
 
 # Console Windows mặc định dùng cp1252, in tiếng Việt sẽ vỡ -> ép UTF-8.
 if hasattr(sys.stdout, "reconfigure"):
@@ -37,7 +37,7 @@ QUESTIONS = [
 
 async def seed(n_students: int = 50) -> None:
     await init_db()
-    hasher = ScryptHasher()
+    hasher = BcryptHasher()
     async with SqlAlchemyUnitOfWork(SessionLocal) as uow:
         if await uow.users.count() > 0:
             print("CSDL đã có dữ liệu, bỏ qua.")
