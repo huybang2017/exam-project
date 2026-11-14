@@ -11,6 +11,11 @@ export const V = {
   COPY_PASTE: "copy_paste",
   CONTEXT_MENU: "context_menu",
   PRINT_SHORTCUT: "print_shortcut",
+  DETECTOR_UNAVAILABLE: "detector_unavailable",
+  GAZE_AWAY: "gaze_away",
+  LOOKING_DOWN: "looking_down",
+  HAND_IN_VIEW: "hand_in_view",
+  HAND_NEAR_FACE: "hand_near_face",
   LIMIT_REACHED: "limit_reached",
 };
 
@@ -25,7 +30,26 @@ export const VIOLATION_LABEL = {
   [V.COPY_PASTE]: "Sao chép/dán (đã chặn, chỉ ghi nhận)",
   [V.CONTEXT_MENU]: "Bấm chuột phải (đã chặn, chỉ ghi nhận)",
   [V.PRINT_SHORTCUT]: "Phím in trang (đã chặn, chỉ ghi nhận)",
+  [V.DETECTOR_UNAVAILABLE]: "Không chạy được nhận diện khuôn mặt trên máy thí sinh (chỉ ghi nhận)",
+  [V.GAZE_AWAY]: "Mắt nhìn sang bên liên tục (hành vi ghi nhận)",
+  [V.LOOKING_DOWN]: "Cúi nhìn xuống (hành vi ghi nhận)",
+  [V.HAND_IN_VIEW]: "Có bàn tay trong khung hình (hành vi ghi nhận)",
+  [V.HAND_NEAR_FACE]: "Bàn tay đưa lên gần mặt (hành vi ghi nhận)",
   [V.LIMIT_REACHED]: "Vượt ngưỡng vi phạm, hệ thống tự nộp bài",
+};
+
+/**
+ * Hành vi do AI ghi nhận: KHÔNG phải vi phạm, không tính vào ngưỡng tự nộp bài (khớp BEHAVIOR_NOTES của backend).
+ * Thí sinh được báo nhẹ nhàng; giáo viên xem lại cùng ảnh chụp.
+ */
+export const BEHAVIOR_TYPES = new Set([V.FACE_AWAY, V.GAZE_AWAY, V.LOOKING_DOWN, V.HAND_IN_VIEW, V.HAND_NEAR_FACE]);
+
+export const BEHAVIOR_NOTICE = {
+  [V.FACE_AWAY]: "Bạn đang quay mặt đi khỏi màn hình.",
+  [V.GAZE_AWAY]: "Mắt bạn đang nhìn sang bên.",
+  [V.LOOKING_DOWN]: "Bạn đang cúi nhìn xuống.",
+  [V.HAND_IN_VIEW]: "Có bàn tay trong khung hình camera.",
+  [V.HAND_NEAR_FACE]: "Tay bạn đang đưa lên gần mặt.",
 };
 
 /** Thông báo cảnh báo hiện cho thí sinh khi một vi phạm TÍNH VÀO NGƯỠNG xảy ra. */

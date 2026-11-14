@@ -1,7 +1,7 @@
 from pydantic import BaseModel, Field
 
 from app.application.dto import ViolationOutcome
-from app.domain.entities import ProctorSettings, Violation, ViolationSummary
+from app.domain.entities import BEHAVIOR_NOTES, ProctorSettings, Violation, ViolationSummary
 from app.presentation.api.schemas.common import UtcDT
 
 
@@ -38,12 +38,13 @@ class ViolationOut(BaseModel):
     occurred_at: UtcDT
     detail: str
     counted: bool
+    is_behavior: bool  # hành vi do AI ghi nhận: không phải vi phạm, không tính vào ngưỡng
     has_evidence: bool
 
     @classmethod
     def from_entity(cls, v: Violation) -> "ViolationOut":
         return cls(id=v.id, type=v.type, occurred_at=v.occurred_at, detail=v.detail, counted=v.counted,
-                   has_evidence=v.evidence_key is not None)
+                   is_behavior=v.type in BEHAVIOR_NOTES, has_evidence=v.evidence_key is not None)
 
 
 class ViolationSummaryOut(BaseModel):

@@ -34,7 +34,7 @@ export default function ProctorPrecheck({ settings, camera, detector, onStart, o
   useEffect(() => {
     if (!needCamera || !cameraReady || !canCheckFace) return undefined;
     const timer = setInterval(() => {
-      const sample = detector.detect(camera.videoRef.current);
+      const sample = detector.detect(camera.videoRef.current, { behavior: false }); // chỉ cần đếm mặt, khỏi chạy mô hình nặng
       if (!sample) return;
       setFaces(sample.faces);
       setGoodSamples((n) => (sample.faces === 1 ? n + 1 : 0));

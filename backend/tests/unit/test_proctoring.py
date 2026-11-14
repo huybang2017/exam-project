@@ -17,10 +17,16 @@ from app.application.use_cases.proctoring import (
 )
 from app.domain import rules
 from app.domain.entities import (
+    BEHAVIOR_NOTES,
     ROLE_TEACHER,
     V_COPY_PASTE,
+    V_DETECTOR_UNAVAILABLE,
     V_FACE_AWAY,
+    V_GAZE_AWAY,
+    V_HAND_IN_VIEW,
+    V_HAND_NEAR_FACE,
     V_LIMIT_REACHED,
+    V_LOOKING_DOWN,
     V_NO_FACE,
     V_TAB_HIDDEN,
     V_WINDOW_BLUR,
@@ -48,6 +54,11 @@ def test_client_cannot_report_server_only_or_unknown_types():
     for bad in (V_LIMIT_REACHED, "lam-bai-ho", ""):
         with pytest.raises(InvalidError):
             rules.ensure_reportable_violation(bad)
+
+
+def test_detector_unavailable_is_reportable_but_never_counts_toward_limit():
+    rules.ensure_reportable_violation(V_DETECTOR_UNAVAILABLE)
+    assert not rules.counts_toward_limit(V_DETECTOR_UNAVAILABLE)
 
 
 def test_focus_loss_events_close_together_are_merged():
@@ -127,6 +138,20 @@ def test_counted_violations_increase_count_but_log_only_types_do_not():
     out = w.report(V_NO_FACE, detail="Không thấy khuôn mặt")
     assert (out.recorded, out.count, out.max) == (True, 2, 5)
     assert w.violation_types() == [V_TAB_HIDDEN, V_COPY_PASTE, V_FACE_AWAY, V_NO_FACE]
+
+
+def test_ai_behavior_notes_are_recorded_but_never_count_or_auto_submit():
+    w = Proctored(limit=1)  # ngưỡng thấp nhất: chỉ một vi phạm thật là bị nộp bài
+    behaviors = (V_GAZE_AWAY, V_LOOKING_DOWN, V_HAND_IN_VIEW, V_HAND_NEAR_FACE, V_FACE_AWAY)
+    for _ in range(3):  # lặp nhiều lần vẫn không tính điểm vi phạm
+        for b in behaviors:
+            w.clock.advance(seconds=5)
+            out = w.report(b, JPEG)
+            assert (out.recorded, out.count, out.auto_submitted) == (True, 0, False), b
+    assert all(rules.ensure_reportable_violation(b) is None for b in behaviors)
+    assert not any(rules.counts_toward_limit(b) for b in behaviors)
+    assert all(b in BEHAVIOR_NOTES for b in behaviors)
+    assert w.report(V_TAB_HIDDEN).auto_submitted  # vi phạm thật vẫn tự nộp bài như cũ
 
 
 def test_tab_hidden_followed_by_blur_is_counted_once():

@@ -5,6 +5,7 @@ import ExamTimerBar from "../features/attempts/ExamTimerBar.jsx";
 import QuestionPalette from "../features/attempts/QuestionPalette.jsx";
 import QuestionCard from "../features/attempts/QuestionCard.jsx";
 import CameraPreview from "../features/proctoring/CameraPreview.jsx";
+import FaceStatus from "../features/proctoring/FaceStatus.jsx";
 import FullscreenGate from "../features/proctoring/FullscreenGate.jsx";
 import ProctorPrecheck from "../features/proctoring/ProctorPrecheck.jsx";
 import ViolationBanner from "../features/proctoring/ViolationBanner.jsx";
@@ -119,6 +120,7 @@ function ExamSession({ examId, proctor }) {
           count={proctoring.count}
           max={proctoring.max}
           warning={proctoring.warning}
+          notice={proctoring.notice}
           onDismiss={proctoring.dismissWarning}
         />
       )}
@@ -170,7 +172,12 @@ function ExamSession({ examId, proctor }) {
         </aside>
       </div>
 
-      {proctor?.settings.require_camera && <CameraPreview floating setVideoEl={proctor.camera.setVideoEl} />}
+      {proctor?.settings.require_camera && (
+        <>
+          <FaceStatus state={proctoring.face} />
+          <CameraPreview floating setVideoEl={proctor.camera.setVideoEl} />
+        </>
+      )}
       <FullscreenGate open={proctoring.needsFullscreen} />
 
       <ConfirmDialog

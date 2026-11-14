@@ -46,7 +46,11 @@ export default function ViolationTimeline({ attemptId }) {
           <li key={v.id} className={styles.item}>
             <div className={styles.head}>
               <time className="muted">{formatDateTime(v.occurred_at)}</time>
-              <Badge tone={v.counted ? "danger" : "neutral"}>{v.counted ? "Tính vào ngưỡng" : "Chỉ ghi nhận"}</Badge>
+              {v.is_behavior ? (
+                <Badge tone="info">Hành vi AI ghi nhận (không phải vi phạm)</Badge>
+              ) : (
+                <Badge tone={v.counted ? "danger" : "neutral"}>{v.counted ? "Tính vào ngưỡng" : "Chỉ ghi nhận"}</Badge>
+              )}
             </div>
             <p>{VIOLATION_LABEL[v.type] ?? v.type}</p>
             {v.detail && <p className="muted">{v.detail}</p>}

@@ -1,3 +1,4 @@
+import { instantBehavior } from "./behaviorRules.js";
 import { V } from "./violationTypes.js";
 
 /**
@@ -36,6 +37,17 @@ export function createFaceRules({ noFaceSamples = 3, multiFaceSamples = 3, awayS
   }
 
   return { push };
+}
+
+/**
+ * Trạng thái nhận diện của một mẫu, để hiển thị tức thời:
+ * unavailable (không có mô hình) | none | multiple | hand_near | hand | down | gaze | away | ok.
+ */
+export function faceStateOf(sample) {
+  if (sample.unavailable) return "unavailable";
+  if (sample.faces === 0) return "none";
+  if (sample.faces > 1) return "multiple";
+  return instantBehavior(sample.behavior) ?? (sample.away ? "away" : "ok");
 }
 
 /**

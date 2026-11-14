@@ -3,7 +3,7 @@ import { createMediapipeDetector } from "../../shared/lib/proctor/mediapipeDetec
 
 /**
  * Tải mô hình nhận diện khuôn mặt khi `enabled`. status: idle | loading | ready | failed.
- * `detect(video)` -> { faces, away }; trước khi sẵn sàng hoặc khi tải lỗi thì trả null.
+ * `detect(video, { behavior })` -> { faces, away, behavior? }; trước khi sẵn sàng hoặc khi tải lỗi thì trả null.
  * Lỗi tải mô hình (mất mạng, bị chặn CDN) KHÔNG được chặn thí sinh thi: bài vẫn được giám sát bằng các tín hiệu khác.
  */
 export function useFaceDetector(enabled, factory = createMediapipeDetector) {
@@ -29,6 +29,6 @@ export function useFaceDetector(enabled, factory = createMediapipeDetector) {
     };
   }, [enabled, factory]);
 
-  const detect = (video) => detectorRef.current?.detect(video) ?? null;
+  const detect = (video, options) => detectorRef.current?.detect(video, options) ?? null;
   return { status, detect };
 }

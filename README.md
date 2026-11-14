@@ -161,9 +161,14 @@ camera, vào toàn màn hình) trước khi đồng hồ bắt đầu chạy.
 | --- | --- | --- |
 | Chuyển tab, cửa sổ mất focus, thoát toàn màn hình | Có | Chuyển tab kéo theo mất focus được gộp, chỉ tính một lần trong 2 giây |
 | Không thấy khuôn mặt, nhiều khuôn mặt, mất camera | Có | Nhận diện chạy trong trình duyệt (MediaPipe), có ảnh chụp nhỏ làm bằng chứng |
-| Quay mặt đi, sao chép/dán, chuột phải, phím in trang | Không | Chỉ ghi log để giáo viên xem lại |
+| Sao chép/dán, chuột phải, phím in trang | Không | Chỉ ghi log để giáo viên xem lại |
+| **Hành vi AI ghi nhận**: quay mặt đi, mắt nhìn sang bên, cúi nhìn xuống, bàn tay trong khung hình, tay đưa lên gần mặt | **Không bao giờ** | Không phải vi phạm: thí sinh chỉ nhận một thông báo nhẹ, giáo viên thấy nhãn "Hành vi AI ghi nhận" kèm ảnh chụp |
 
 Giáo viên xem số vi phạm ở cột "Vi phạm" của bảng điểm, bấm vào để xem dòng thời gian và ảnh bằng chứng.
+
+Hành vi AI dùng thêm mô hình FaceLandmarker (ánh mắt qua blendshape) và HandLandmarker (bàn tay), tải nền sau bộ đếm khuôn
+mặt. Ngưỡng nằm ở `frontend/src/shared/lib/proctor/behaviorRules.js` (`BEHAVIOR_THRESHOLDS`) và **chưa được hiệu chỉnh
+trên người dùng thật**: có thể báo thừa (ví dụ mắt nhìn xuống màn hình) hoặc bỏ sót, nên chỉ dùng để tham khảo.
 
 Lưu ý quan trọng:
 - Trang web **không thể chặn** thí sinh mở ứng dụng khác, chỉ **phát hiện** khi cửa sổ mất focus; cũng không phát hiện
@@ -171,7 +176,8 @@ Lưu ý quan trọng:
   Hệ thống hỗ trợ giáo viên, không thay thế việc giám sát và đánh giá của con người.
 - Camera (`getUserMedia`) chỉ hoạt động trên **HTTPS** hoặc `localhost`.
 - Mô hình nhận diện khuôn mặt và runtime WASM mặc định tải từ CDN (cần Internet). Muốn tự host, đặt
-  `VITE_MEDIAPIPE_WASM_URL` và `VITE_MEDIAPIPE_MODEL_URL` trong `frontend/.env.local`. Không tải được mô hình thì thí
+  `VITE_MEDIAPIPE_WASM_URL`, `VITE_MEDIAPIPE_MODEL_URL`, `VITE_MEDIAPIPE_FACE_LANDMARKER_URL` và
+  `VITE_MEDIAPIPE_HAND_LANDMARKER_URL` trong `frontend/.env.local`. Không tải được mô hình thì thí
   sinh vẫn thi được (chỉ mất phần nhận diện khuôn mặt).
 - Quyền riêng tư: không quay video, không ghi âm, không lưu đặc điểm khuôn mặt; chỉ ảnh chụp lúc vi phạm được gửi lên,
   giáo viên của đề (hoặc admin) mới xem được và tự xoá sau `EVIDENCE_RETENTION_DAYS`.

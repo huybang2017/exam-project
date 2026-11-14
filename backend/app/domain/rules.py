@@ -121,7 +121,7 @@ def normalize_room_code(code: str) -> str:
 
 # --- Giám sát thi ------------------------------------------------------------------------------
 VIOLATION_MERGE_SECONDS = 2  # chuyển tab thường kéo theo cả blur: gộp lại để không đếm đôi
-MAX_EVIDENCE_PER_ATTEMPT = 12
+MAX_EVIDENCE_PER_ATTEMPT = 24  # gồm cả ảnh của vi phạm thật lẫn hành vi AI ghi nhận
 MAX_EVIDENCE_BYTES = 200_000
 MIN_VIOLATIONS_LIMIT, MAX_VIOLATIONS_LIMIT = 1, 50
 _FOCUS_LOSS = {V_TAB_HIDDEN, V_WINDOW_BLUR}

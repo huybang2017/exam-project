@@ -164,6 +164,12 @@ V_FACE_AWAY = "face_away"  # chỉ ghi log, độ tin cậy thấp
 V_COPY_PASTE = "copy_paste"  # chỉ ghi log
 V_CONTEXT_MENU = "context_menu"  # chỉ ghi log
 V_PRINT_SHORTCUT = "print_shortcut"  # chỉ ghi log
+V_DETECTOR_UNAVAILABLE = "detector_unavailable"  # chỉ ghi log: mô hình nhận diện không tải được trên máy thí sinh
+# Hành vi do AI (camera) nhận ra: CHỈ GHI NHẬN để giáo viên xem lại, không bao giờ là vi phạm và không tính vào ngưỡng.
+V_GAZE_AWAY = "gaze_away"  # mắt nhìn sang bên liên tục
+V_LOOKING_DOWN = "looking_down"  # cúi nhìn xuống (điện thoại, tài liệu, dưới bàn)
+V_HAND_IN_VIEW = "hand_in_view"  # bàn tay xuất hiện trong khung hình
+V_HAND_NEAR_FACE = "hand_near_face"  # bàn tay đưa lên gần mặt (che miệng, cầm điện thoại, ra hiệu)
 V_LIMIT_REACHED = "limit_reached"  # do SERVER ghi khi vượt ngưỡng và tự nộp bài; client không được gửi
 
 # Loại vi phạm tính vào ngưỡng tự nộp bài; các loại còn lại chỉ để giáo viên xem lại.
@@ -171,7 +177,12 @@ COUNTED_VIOLATIONS = frozenset(
     {V_TAB_HIDDEN, V_WINDOW_BLUR, V_FULLSCREEN_EXIT, V_NO_FACE, V_MULTIPLE_FACES, V_CAMERA_LOST}
 )
 # Các loại client được phép báo cáo
-REPORTABLE_VIOLATIONS = COUNTED_VIOLATIONS | frozenset({V_FACE_AWAY, V_COPY_PASTE, V_CONTEXT_MENU, V_PRINT_SHORTCUT})
+BEHAVIOR_NOTES = frozenset({V_FACE_AWAY, V_GAZE_AWAY, V_LOOKING_DOWN, V_HAND_IN_VIEW, V_HAND_NEAR_FACE})
+REPORTABLE_VIOLATIONS = (
+    COUNTED_VIOLATIONS
+    | BEHAVIOR_NOTES
+    | frozenset({V_COPY_PASTE, V_CONTEXT_MENU, V_PRINT_SHORTCUT, V_DETECTOR_UNAVAILABLE})
+)
 
 
 @dataclass
