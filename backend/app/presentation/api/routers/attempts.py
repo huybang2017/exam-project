@@ -64,7 +64,7 @@ async def attempt_result(attempt_id: int, use_case: GetAttemptResultDep, user: C
     return ResultOut.from_result(await use_case.execute(attempt_id, user.id))
 
 
-@router.get("/api/attempts/{attempt_id}/review", response_model=ReviewOut)
+@router.get("/attempts/{attempt_id}/review", response_model=ReviewOut)
 async def attempt_review(attempt_id: int, use_case: ReviewAttemptDep, user: Student):
     """Xem lại từng câu kèm đáp án đúng. Chỉ mở sau khi đã nộp bài."""
     attempt, questions = await use_case.execute(attempt_id, user.id)
